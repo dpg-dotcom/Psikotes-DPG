@@ -1,1 +1,985 @@
 
+/* =========================================================
+   HR DASHBOARD V2
+   PARTICIPANT DASHBOARD MODULE
+   File: HR-Dashboard/js/hr-dashboard.js
+========================================================= */
+
+"use strict";
+
+
+/* =========================================================
+   01. DASHBOARD CONFIGURATION
+========================================================= */
+
+const HR_DASHBOARD_CONFIG = Object.freeze({
+
+  REQUIRED_HEADERS: [
+    "Waktu",
+    "Token",
+    "Nama",
+    "Total",
+    "IQ Final",
+    "Kategori IQ Final",
+    "Score Math"
+  ],
+
+  DATE_FILTER_MODE: "local-date",
+
+  PAGE_SIZE: 50
+
+});
+
+
+/* =========================================================
+   02. HEADER INDEX HELPER
+========================================================= */
+
+function hrDashboardHeaderIndex(name) {
+
+  return HR_STATE.headers.indexOf(name);
+
+}
+
+
+/* =========================================================
+   03. GET VALUE FROM ROW
+========================================================= */
+
+function hrDashboardValue(row, headerName) {
+
+  const index = hrDashboardHeaderIndex(headerName);
+
+  if (index < 0 || !Array.isArray(row)) {
+    return "";
+  }
+
+  return row[index] ?? "";
+
+}
+
+
+/* =========================================================
+   04. DATE PARSER
+========================================================= */
+
+/**
+ * Convert a date value to a local YYYY-MM-DD string.
+ * Handles common date display formats returned by Sheets.
+ */
+
+function hrDashboardGetDateKey(value) {
+
+  if (!value) return "";
+
+  const text = String(value).trim();
+
+  /*
+   * ISO format: YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss
+   */
+  const isoMatch = text.match(
+    /^(\d{4})-(\d{2})-(\d{2})/
+  );
+
+  if (isoMatch) {
+    return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+  }
+
+  /*
+   * Indonesian display format:
+   * DD/MM/YYYY or DD-MM-YYYY
+   */
+  const indoMatch = text.match(
+    /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/
+  );
+
+  if (indoMatch) {
+
+    const day = indoMatch[1].padStart(2, "0");
+    const month = indoMatch[2].padStart(2, "0");
+    const year = indoMatch[3];
+
+    return `${year}-${month}-${day}`;
+
+  }
+
+  /*
+   * Fallback for other valid date strings.
+   */
+  const date = new Date(text);
+
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+
+}
+
+
+/* =========================================================
+   05. LOAD DASHBOARD DATA
+========================================================= */
+
+async function hrLoadDashboardData() {
+
+  if (!HR_STATE.isAuthenticated || !HR_STATE.idToken) {
+
+    hrNotify(
+      "Silakan login terlebih dahulu.",
+      "warning"
+    );
+
+    return;
+
+  }
+
+  if (HR_STATE.isLoading) {
+    return;
+  }
+
+  hrShowLoading("Mengambil data peserta...");
+
+  hrSetDashboardMessage(
+    "Menghubungi server dan mengambil data peserta..."
+  );
+
+  try {
+
+    const result = await hrApiRequest(
+      HR_CONFIG.ACTIONS.DATA,
+      {
+        idToken: HR_STATE.idToken
+      }
+    );
+
+    const validated =
+      hrValidateDashboardResponse(result);
+
+    /*
+     * Synchronize role and identity from backend.
+     */
+    HR_STATE.role = validated.role;
+
+    if (validated.email) {
+      HR_STATE.email = validated.email;
+    }
+
+    /*
+     * Plant Head receives summary only.
+     */
+    if (
+      validated.role ===
+      HR_CONFIG.ROLES.PLANT_HEAD
+    ) {
+
+      HR_STATE.summary = validated.summary;
+
+      HR_STATE.headers = [];
+      HR_STATE.peserta = [];
+      HR_STATE.filteredPeserta = [];
+
+      hrRenderPlantHeadSummary(
+        validated.summary
+      );
+
+      hrUpdateConnectionStatus(true);
+
+      hrSetDashboardMessage(
+        "Ringkasan hasil peserta berhasil dimuat."
+      );
+
+      HR_STATE.lastDataUpdate = new Date();
+
+      hrApplyRoleVisibility();
+
+      return;
+
+    }
+
+    /*
+     * HR Admin and HR Viewer receive table data.
+     */
+    HR_STATE.headers = validated.headers;
+    HR_STATE.peserta = validated.data;
+
+    HR_STATE.filteredPeserta =
+      validated.data.slice();
+
+    HR_STATE.summary = null;
+
+    HR_STATE.lastDataUpdate = new Date();
+
+    /*
+     * Reset category options based on fresh data.
+     */
+    hrPopulateCategoryFilter();
+
+    /*
+     * Render dashboard.
+     */
+    hrRenderSummary();
+
+    hrApplyDashboardFilters();
+
+    hrUpdateConnectionStatus(true);
+
+    hrApplyRoleVisibility();
+
+  } catch (error) {
+
+    hrUpdateConnectionStatus(false);
+
+    hrSetDashboardMessage(
+      "Gagal mengambil data: " +
+      (error.message || "Kesalahan server.")
+    );
+
+    hrHandleError(
+      error,
+      "Load Dashboard Data"
+    );
+
+  } finally {
+
+    hrHideLoading();
+
+  }
+
+}
+
+
+/* =========================================================
+   06. DASHBOARD MESSAGE
+========================================================= */
+
+function hrSetDashboardMessage(message) {
+
+  const element = $("dashboardMessage");
+
+  if (!element) return;
+
+  element.textContent = String(message || "");
+
+}
+
+
+/* =========================================================
+   07. CONNECTION STATUS
+========================================================= */
+
+function hrUpdateConnectionStatus(connected) {
+
+  const indicator = $("connectionIndicator");
+  const label = $("connectionStatus");
+
+  if (indicator) {
+
+    indicator.style.background =
+      connected ? "#22c55e" : "#ef4444";
+
+    indicator.style.boxShadow = connected
+      ? "0 0 10px rgba(34,197,94,.4)"
+      : "0 0 10px rgba(239,68,68,.4)";
+
+  }
+
+  if (label) {
+
+    label.textContent = connected
+      ? "Terhubung ke server"
+      : "Koneksi bermasalah";
+
+  }
+
+}
+
+
+/* =========================================================
+   08. POPULATE CATEGORY FILTER
+========================================================= */
+
+function hrPopulateCategoryFilter() {
+
+  const select = $("filterKategori");
+
+  if (!select) return;
+
+  const currentValue = select.value;
+
+  const index = hrDashboardHeaderIndex(
+    "Kategori IQ Final"
+  );
+
+  if (index < 0) {
+    throw new Error(
+      "Kolom Kategori IQ Final tidak ditemukan."
+    );
+  }
+
+  const categories = [
+    ...new Set(
+      HR_STATE.peserta
+        .map(row => String(row[index] || "").trim())
+        .filter(Boolean)
+    )
+  ].sort((a, b) =>
+    a.localeCompare(b, "id")
+  );
+
+  select.innerHTML =
+    '<option value="">Semua Kategori</option>' +
+    categories.map(category => {
+
+      const safe = hrEscape(category);
+
+      return `
+        <option value="${safe}">${safe}</option>
+      `;
+
+    }).join("");
+
+  if (categories.includes(currentValue)) {
+    select.value = currentValue;
+  }
+
+}
+
+
+/* =========================================================
+   09. RENDER SUMMARY
+========================================================= */
+
+function hrRenderSummary() {
+
+  const totalElement = $("totalPeserta");
+  const averageElement = $("rataRataIQ");
+  const lastElement = $("dataTerakhir");
+
+  const data = HR_STATE.peserta;
+
+  if (totalElement) {
+    totalElement.textContent =
+      hrFormatNumber(data.length);
+  }
+
+  const iqValues = data
+    .map(row => {
+
+      const value = hrDashboardValue(
+        row,
+        "IQ Final"
+      );
+
+      const number = Number(value);
+
+      return Number.isFinite(number)
+        ? number
+        : null;
+
+    })
+    .filter(value => value !== null);
+
+  const average = iqValues.length
+    ? iqValues.reduce((sum, value) => sum + value, 0)
+      / iqValues.length
+    : null;
+
+  if (averageElement) {
+
+    averageElement.textContent =
+      average === null
+        ? "-"
+        : hrFormatNumber(average, 1);
+
+  }
+
+  const timestamps = data
+    .map(row => hrDashboardValue(row, "Waktu"))
+    .filter(Boolean);
+
+  if (lastElement) {
+
+    lastElement.textContent = timestamps.length
+      ? hrFormatDateTime(timestamps[timestamps.length - 1])
+      : "-";
+
+  }
+
+}
+
+
+/* =========================================================
+   10. PLANT HEAD SUMMARY
+========================================================= */
+
+function hrRenderPlantHeadSummary(summary) {
+
+  const totalElement = $("totalPeserta");
+  const averageElement = $("rataRataIQ");
+  const lastElement = $("dataTerakhir");
+
+  if (totalElement) {
+
+    totalElement.textContent =
+      hrFormatNumber(summary.totalPeserta || 0);
+
+  }
+
+  /*
+   * Current backend only supplies total and category counts.
+   * Do not fabricate average IQ or latest date.
+   */
+
+  if (averageElement) {
+    averageElement.textContent = "-";
+  }
+
+  if (lastElement) {
+    lastElement.textContent = "-";
+  }
+
+  const message = $("dashboardMessage");
+
+  if (message) {
+
+    const categories =
+      summary.kategori || {};
+
+    const categoryText =
+      Object.entries(categories)
+        .map(([name, count]) =>
+          `${name}: ${count}`
+        )
+        .join(" | ");
+
+    message.textContent = categoryText
+      ? "Distribusi kategori IQ Final — " + categoryText
+      : "Belum ada distribusi kategori.";
+
+  }
+
+}
+
+
+/* =========================================================
+   11. APPLY DASHBOARD FILTERS
+========================================================= */
+
+function hrApplyDashboardFilters() {
+
+  const searchElement = $("searchInput");
+  const categoryElement = $("filterKategori");
+  const dateElement = $("filterTanggal");
+
+  const search = (
+    searchElement?.value || ""
+  ).trim().toLowerCase();
+
+  const selectedCategory =
+    categoryElement?.value || "";
+
+  const selectedDate =
+    dateElement?.value || "";
+
+  const nameIndex =
+    hrDashboardHeaderIndex("Nama");
+
+  const tokenIndex =
+    hrDashboardHeaderIndex("Token");
+
+  const categoryIndex =
+    hrDashboardHeaderIndex("Kategori IQ Final");
+
+  const timeIndex =
+    hrDashboardHeaderIndex("Waktu");
+
+  if (
+    nameIndex < 0 ||
+    tokenIndex < 0 ||
+    categoryIndex < 0 ||
+    timeIndex < 0
+  ) {
+
+    throw new Error(
+      "Kolom pencarian atau filter tidak lengkap."
+    );
+
+  }
+
+  const filtered = HR_STATE.peserta.filter(row => {
+
+    const name = String(
+      row[nameIndex] || ""
+    ).toLowerCase();
+
+    const token = String(
+      row[tokenIndex] || ""
+    ).toLowerCase();
+
+    const category = String(
+      row[categoryIndex] || ""
+    ).trim();
+
+    const dateKey = hrDashboardGetDateKey(
+      row[timeIndex]
+    );
+
+    const matchSearch =
+      !search ||
+      name.includes(search) ||
+      token.includes(search);
+
+    const matchCategory =
+      !selectedCategory ||
+      category === selectedCategory;
+
+    const matchDate =
+      !selectedDate ||
+      dateKey === selectedDate;
+
+    return (
+      matchSearch &&
+      matchCategory &&
+      matchDate
+    );
+
+  });
+
+  HR_STATE.filteredPeserta = filtered;
+
+  hrRenderParticipantTable(filtered);
+
+  hrUpdateTableInformation(filtered.length);
+
+}
+
+
+/* =========================================================
+   12. RENDER PARTICIPANT TABLE
+========================================================= */
+
+function hrRenderParticipantTable(data) {
+
+  const tbody = $("participantTableBody");
+
+  if (!tbody) return;
+
+  const isAdmin = hrCanReadDetails();
+
+  if (!data.length) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="${isAdmin ? 8 : 7}" class="empty-state">
+          Tidak ada peserta yang sesuai dengan filter.
+        </td>
+      </tr>
+    `;
+
+    hrSetDashboardMessage(
+      HR_STATE.peserta.length
+        ? "Tidak ada peserta yang sesuai dengan filter."
+        : "Belum ada hasil peserta."
+    );
+
+    return;
+
+  }
+
+  const fragment = document.createDocumentFragment();
+
+  data.forEach((row, index) => {
+
+    const tr = document.createElement("tr");
+
+    const values = [
+      hrDashboardValue(row, "Waktu"),
+      hrDashboardValue(row, "Token"),
+      hrDashboardValue(row, "Nama"),
+      hrDashboardValue(row, "Total"),
+      hrDashboardValue(row, "IQ Final"),
+      hrDashboardValue(row, "Kategori IQ Final"),
+      hrDashboardValue(row, "Score Math")
+    ];
+
+    values.forEach((value, cellIndex) => {
+
+      const td = document.createElement("td");
+
+      td.textContent = String(value || "-");
+
+      tr.appendChild(td);
+
+    });
+
+    if (isAdmin) {
+
+      const td = document.createElement("td");
+
+      const button = document.createElement("button");
+
+      button.type = "button";
+      button.className = "btn btn-secondary";
+      button.textContent = "Lihat";
+
+      button.addEventListener("click", () => {
+
+        hrToggleParticipantDetail(
+          index,
+          button
+        );
+
+      });
+
+      td.appendChild(button);
+
+      tr.appendChild(td);
+
+    }
+
+    fragment.appendChild(tr);
+
+    /*
+     * Admin answer detail row.
+     */
+
+    if (isAdmin) {
+
+      const detailRow = document.createElement("tr");
+
+      detailRow.hidden = true;
+
+      detailRow.dataset.detailIndex = String(index);
+
+      const detailCell = document.createElement("td");
+
+      detailCell.colSpan = 8;
+
+      const detailContainer = document.createElement("div");
+
+      detailContainer.className = "detail";
+
+      detailContainer.textContent =
+        "Klik Lihat untuk menampilkan detail jawaban.";
+
+      detailCell.appendChild(detailContainer);
+
+      detailRow.appendChild(detailCell);
+
+      fragment.appendChild(detailRow);
+
+    }
+
+  });
+
+  tbody.replaceChildren(fragment);
+
+  hrSetDashboardMessage("");
+
+}
+
+
+/* =========================================================
+   13. ADMIN PARTICIPANT DETAIL
+========================================================= */
+
+function hrToggleParticipantDetail(index, button) {
+
+  if (!hrCanReadDetails()) {
+
+    hrNotify(
+      "Akses detail jawaban hanya tersedia untuk HR Admin.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  const rows = $("participantTableBody");
+
+  if (!rows) return;
+
+  const detailRow = rows.querySelector(
+    `tr[data-detail-index="${index}"]`
+  );
+
+  if (!detailRow) return;
+
+  const shouldOpen = detailRow.hidden;
+
+  detailRow.hidden = !shouldOpen;
+
+  button.textContent = shouldOpen
+    ? "Tutup"
+    : "Lihat";
+
+  if (shouldOpen) {
+
+    const participant =
+      HR_STATE.filteredPeserta[index];
+
+    hrRenderParticipantAnswers(
+      detailRow,
+      participant
+    );
+
+  }
+
+}
+
+
+/* =========================================================
+   14. RENDER ADMIN ANSWERS
+========================================================= */
+
+function hrRenderParticipantAnswers(detailRow, row) {
+
+  const container =
+    detailRow.querySelector(".detail");
+
+  if (!container) return;
+
+  const answerHeaders = HR_STATE.headers
+    .map((header, index) => ({
+      header,
+      value: row[index]
+    }))
+    .filter(item =>
+      /^S[1-4]_\d{2}$|^MTK_\d{2}$/.test(item.header)
+    );
+
+  if (answerHeaders.length !== 66) {
+
+    container.textContent =
+      "Struktur 66 kolom jawaban tidak sesuai.";
+
+    return;
+
+  }
+
+  const heading = document.createElement("strong");
+
+  heading.textContent = "Rincian Jawaban Peserta";
+
+  const grid = document.createElement("div");
+
+  grid.className = "answer-grid";
+
+  answerHeaders.forEach(item => {
+
+    const card = document.createElement("div");
+
+    card.className = "answer";
+
+    const label = document.createElement("b");
+
+    label.textContent = item.header;
+
+    const value = document.createElement("span");
+
+    value.textContent = String(item.value || "-");
+
+    card.append(label, value);
+
+    grid.appendChild(card);
+
+  });
+
+  container.replaceChildren(heading, grid);
+
+}
+
+
+/* =========================================================
+   15. TABLE INFORMATION
+========================================================= */
+
+function hrUpdateTableInformation(count) {
+
+  const element = $("tableInformation");
+
+  if (!element) return;
+
+  element.textContent =
+    `Menampilkan ${hrFormatNumber(count)} dari ` +
+    `${hrFormatNumber(HR_STATE.peserta.length)} peserta`;
+
+}
+
+
+/* =========================================================
+   16. RESET FILTERS
+========================================================= */
+
+function hrResetDashboardFilters() {
+
+  const search = $("searchInput");
+  const category = $("filterKategori");
+  const date = $("filterTanggal");
+
+  if (search) search.value = "";
+
+  if (category) category.value = "";
+
+  if (date) date.value = "";
+
+  hrApplyDashboardFilters();
+
+}
+
+
+/* =========================================================
+   17. EVENT LISTENERS
+========================================================= */
+
+function hrBindDashboardEvents() {
+
+  const search = $("searchInput");
+  const category = $("filterKategori");
+  const date = $("filterTanggal");
+
+  const refresh = $("btnRefresh");
+  const refreshData = $("btnRefreshData");
+
+  const reset = $("btnResetFilter");
+
+  if (search) {
+
+    search.addEventListener(
+      "input",
+      hrApplyDashboardFilters
+    );
+
+  }
+
+  if (category) {
+
+    category.addEventListener(
+      "change",
+      hrApplyDashboardFilters
+    );
+
+  }
+
+  if (date) {
+
+    date.addEventListener(
+      "change",
+      hrApplyDashboardFilters
+    );
+
+  }
+
+  if (refresh) {
+
+    refresh.addEventListener(
+      "click",
+      hrLoadDashboardData
+    );
+
+  }
+
+  if (refreshData) {
+
+    refreshData.addEventListener(
+      "click",
+      hrLoadDashboardData
+    );
+
+  }
+
+  if (reset) {
+
+    reset.addEventListener(
+      "click",
+      hrResetDashboardFilters
+    );
+
+  }
+
+}
+
+
+/* =========================================================
+   18. DASHBOARD MODULE CHECK
+========================================================= */
+
+function hrDashboardModuleCheck() {
+
+  const checks = [
+
+    {
+      name: "Load dashboard data",
+      passed:
+        typeof hrLoadDashboardData === "function"
+    },
+
+    {
+      name: "Render summary",
+      passed:
+        typeof hrRenderSummary === "function"
+    },
+
+    {
+      name: "Category filter",
+      passed:
+        typeof hrPopulateCategoryFilter === "function"
+    },
+
+    {
+      name: "Search and date filters",
+      passed:
+        typeof hrApplyDashboardFilters === "function"
+    },
+
+    {
+      name: "Participant table",
+      passed:
+        typeof hrRenderParticipantTable === "function"
+    },
+
+    {
+      name: "Admin answer detail",
+      passed:
+        typeof hrRenderParticipantAnswers === "function"
+    },
+
+    {
+      name: "Reset filters",
+      passed:
+        typeof hrResetDashboardFilters === "function"
+    }
+
+  ];
+
+  const passed = checks.filter(
+    item => item.passed
+  ).length;
+
+  const report = {
+    module: "hr-dashboard.js",
+    status:
+      passed === checks.length
+        ? "PASS"
+        : "FAIL",
+    passed,
+    total: checks.length,
+    checks
+  };
+
+  console.table(checks);
+
+  return report;
+
+}
+
+
+/* =========================================================
+   END OF HR-DASHBOARD.JS
+========================================================= */
