@@ -1,1 +1,197 @@
 
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>Tes Kemampuan Berpikir — CFIT 3B</title>
+<style>
+:root{--bg:#f3f7f8;--card:#fff;--ink:#203247;--muted:#66788a;--line:#e2eaed;--blue:#2878d0;--blue2:#eaf3ff;--green:#00a389;--green-dark:#008873;--navy:#15334d;--gold:#d5a84f;--coral:#f28a68;--purple:#8a78cf;--red:#c74747;--amber:#a66b12}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 8% 12%,#e0f5ef 0,transparent 25%),radial-gradient(circle at 92% 84%,#e8efff 0,transparent 26%),#f4f7f8;color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,sans-serif;padding:28px 18px;min-height:100vh;display:flex;align-items:center}
+main{width:100%;max-width:790px;margin:0 auto}.card{background:var(--card);border:1px solid #e6edef;border-radius:24px;padding:clamp(22px,4vw,38px);box-shadow:0 24px 70px #23465b12,0 3px 12px #23465b08;position:relative;overflow:hidden}
+h1,h2,h3,p{margin-top:0}h1{font-size:clamp(24px,5vw,32px);line-height:1.2;margin-bottom:8px}h2{font-size:22px}.muted,.small{color:var(--muted)}.small{font-size:13px}.hidden{display:none!important}
+label{display:block;font-weight:650;margin:18px 0 6px}input[type=text]{width:100%;padding:14px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:18px;letter-spacing:2px;text-transform:uppercase;background:#fff;color:var(--ink)}
+button{font:inherit;cursor:pointer}.btn{border:0;border-radius:10px;padding:13px 18px;background:linear-gradient(110deg,#008873,#00b494);color:white;font-weight:700}.btn:disabled{opacity:.45;cursor:not-allowed}.btn.full{width:100%;margin-top:14px}.btn.secondary{background:#edf1f7;color:var(--ink)}.btn.green{background:var(--green)}
+.instructions{padding:14px 16px;background:#f7f9fc;border:1px solid var(--line);border-radius:12px;margin:16px 0}.instructions li{margin:7px 0}.stats{display:grid;grid-template-columns:110px 12px 1fr;gap:8px 4px;margin:20px 0}.stats b{font-weight:650}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:14px;font-weight:700}.timer{font-variant-numeric:tabular-nums;font-size:20px}.timer.low{color:var(--red)}.bar{height:7px;background:#e8edf4;border-radius:9px;overflow:hidden;margin:8px 0 18px}.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#00a389,#2878d0)}
+.question{font-size:19px;font-weight:650;white-space:pre-wrap;margin:14px 0}.qimage img{display:block;max-width:100%;height:auto;margin:12px auto;border-radius:10px}.options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.option{border:2px solid var(--line);background:#fff;border-radius:12px;min-height:58px;padding:12px;text-align:left;color:var(--ink);font-weight:600}.option.selected{border-color:var(--green);background:#e8f8f4}.option img{display:block;max-width:100%;max-height:150px;object-fit:contain;margin:8px auto 0}.letters{grid-template-columns:repeat(3,minmax(0,1fr))}.letters .option{text-align:center;font-size:19px}.answer-input{text-transform:none!important;letter-spacing:normal!important;font-size:22px!important}
+.nav{border-top:1px solid var(--line);margin-top:22px;padding-top:16px}.navgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin:12px 0}.qnum{border:1px solid #cbd5e1;background:#fff;color:var(--ink);border-radius:8px;min-height:40px;font-weight:700}.qnum.answered{background:var(--green);border-color:var(--green);color:white}.qnum.current{outline:3px solid #2457d633}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.actions .btn{flex:1}.notice{padding:10px 12px;border-radius:10px;background:#fff5dc;color:var(--amber);margin:10px 0}.error{color:var(--red);margin-top:10px}.pill{display:inline-block;padding:4px 9px;border-radius:99px;background:#edf1f7;color:#3d4a5c;font-size:12px;font-weight:700}
+@media(max-width:520px){body{padding:8px}.card{border-radius:14px;padding:17px}.options{grid-template-columns:1fr}.letters{grid-template-columns:repeat(3,minmax(0,1fr))}.navgrid{grid-template-columns:repeat(5,minmax(0,1fr))}.stats{grid-template-columns:92px 10px 1fr}}
+
+/* Friendly premium DPG participant experience */
+.welcome-brand{display:flex;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid #edf1f2;margin-bottom:23px}
+.brand-symbol{width:45px;height:45px;border-radius:14px;background:linear-gradient(145deg,#007d70,#00b394);display:grid;place-items:center;position:relative;box-shadow:0 7px 17px #00a38930;overflow:hidden}
+.brand-symbol span{font-size:11px;font-weight:900;letter-spacing:1px;color:white;z-index:1}
+.brand-symbol i{position:absolute;width:24px;height:24px;border:1.5px solid #ffffff70;border-radius:7px;transform:rotate(45deg);right:-10px;bottom:-10px}
+.brand-text{display:flex;flex-direction:column;line-height:1.25}
+.brand-text strong{font-size:14px;letter-spacing:1.3px;color:#1d3a50}
+.brand-text small{font-size:9px;letter-spacing:1.1px;color:#8a9aa3;margin-top:4px}
+.brand-chip{margin-left:auto;padding:7px 11px;border-radius:99px;background:#eaf7f4;color:#087e70;font-size:10px;font-weight:800;letter-spacing:1px}
+.brand-chip b{display:inline-block;width:6px;height:6px;border-radius:50%;background:#00a389;margin:0 5px 1px 0}
+.hero{display:flex;align-items:center;min-height:185px;position:relative;margin-bottom:17px}
+.hero-copy{position:relative;z-index:2;max-width:480px}
+.eyebrow{font-size:10px;letter-spacing:1.8px;font-weight:850;color:#008873;margin-bottom:10px}
+.sparkle{color:#d5a84f;font-size:15px;margin-right:5px}
+#login h1{font-size:clamp(32px,5vw,43px);line-height:1.08;letter-spacing:-1.5px;color:#18334b;margin:0 0 12px}
+#login h1 em{font-style:normal;color:#00a389}
+.welcome-desc{font-size:14px;color:#687b8a;max-width:420px;line-height:1.6;margin:0}
+.hero-art{position:absolute;right:18px;top:0;width:220px;height:185px}
+.art-main{position:absolute;width:116px;height:116px;right:48px;top:27px;border-radius:36px;background:linear-gradient(145deg,#e2f7f1,#dcecff);display:grid;place-items:center;transform:rotate(-7deg);box-shadow:0 15px 30px #2b789b1a;border:1px solid #ffffff}
+.art-main span{font-size:55px;transform:rotate(7deg)}
+.art-circle{position:absolute;display:grid;place-items:center;border-radius:50%;font-weight:900;box-shadow:0 6px 15px #1b405018}
+.circle-a{width:37px;height:37px;background:#fff0d5;color:#b88732;right:18px;top:12px}
+.circle-b{width:31px;height:31px;background:#e8e5fb;color:#7c6bc3;left:16px;bottom:25px}
+.art-dot{position:absolute;border-radius:50%}
+.dot-a{width:11px;height:11px;background:#f28a68;right:32px;bottom:28px}
+.dot-b{width:8px;height:8px;background:#2878d0;left:40px;top:19px}
+.dot-c{width:6px;height:6px;background:#00a389;right:5px;top:74px}
+.art-note{position:absolute;right:0;bottom:0;background:#fff;border:1px solid #e9eeee;border-radius:10px;padding:7px 10px;color:#537083;font-size:8px;line-height:1.25;font-weight:900;letter-spacing:1px;box-shadow:0 5px 14px #173d4b10;transform:rotate(4deg)}
+.metric-row{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin:0 0 19px}
+.metric-card{display:flex;align-items:center;gap:10px;min-width:0;padding:13px 14px;border-radius:14px;border:1px solid transparent}
+.metric-green{background:#eaf7f3;border-color:#d8eee7}
+.metric-blue{background:#edf4ff;border-color:#dfeaff}
+.metric-gold{background:#fff7e8;border-color:#f4ead2}
+.metric-icon{width:35px;height:35px;flex:0 0 35px;border-radius:11px;display:grid;place-items:center;background:#fff;font-size:17px;box-shadow:0 3px 8px #213e4d0b}
+.metric-green .metric-icon{color:#008873}.metric-blue .metric-icon{color:#2878d0}.metric-gold .metric-icon{color:#b88732}
+.metric-card div{display:flex;flex-direction:column;min-width:0}
+.metric-card small{font-size:9px;letter-spacing:1px;font-weight:850;color:#7b8b95}
+.metric-card strong{font-size:12px;color:#2c4559;margin-top:3px;white-space:nowrap}
+.instructions{padding:17px 19px 14px;background:#fff;border:1px solid #e7edef;border-radius:16px;margin:0 0 20px}
+.instruction-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.instruction-title-icon{width:34px;height:34px;border-radius:11px;background:#fff4dc;display:grid;place-items:center;font-size:17px}
+.instruction-head div:last-child{display:flex;flex-direction:column}
+.instruction-head strong{font-size:14px;color:#29465a}
+.instruction-head small{font-size:11px;color:#8a98a1;margin-top:2px}
+.rule-list{list-style:none;padding:0;margin:0}
+.rule-list li{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid #f0f3f4}
+.rule-list li:last-child{border-bottom:0;padding-bottom:0}
+.rule-icon{width:30px;height:30px;flex:0 0 30px;border-radius:10px;display:grid;place-items:center;font-size:14px}
+.ri-green{background:#e8f7f2}.ri-blue{background:#eaf2ff}.ri-purple{background:#f0edfb}.ri-gold{background:#fff5df}.ri-coral{background:#fff0eb}
+.rule-copy{display:flex;flex-direction:column;gap:2px}
+.rule-copy b{font-size:12px;color:#344f62}
+.rule-copy span{font-size:12px;line-height:1.45;color:#6d7e89}
+.token-panel{padding-top:1px}
+#login label{font-size:11px;letter-spacing:1.1px;font-weight:850;color:#355164;margin:0 0 8px;display:flex;align-items:center;gap:7px}
+.token-label-icon{font-size:15px}
+#login input[type=text]{padding:15px 16px;border:1.5px solid #dce7e8;border-radius:12px;background:#fbfdfd;color:#1e3b50;font-size:17px;letter-spacing:2px;transition:border-color .2s,box-shadow .2s}
+#login input[type=text]:focus{outline:0;border-color:#00a389;box-shadow:0 0 0 4px #00a3891c;background:#fff}
+#login input[type=text]::placeholder{font-size:14px;color:#a1adb4;letter-spacing:1px}
+#login .btn.full{min-height:55px;border-radius:12px;background:linear-gradient(105deg,#008873,#00b394);box-shadow:0 8px 18px #00a38930;font-size:15px;letter-spacing:.2px;transition:transform .15s,box-shadow .15s}
+#login .btn.full:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 11px 22px #00a3893b}
+#login .btn.full:disabled{background:#a8c8c1;box-shadow:none;opacity:1}
+#login .small{font-size:11px;line-height:1.5;color:#87969e}
+.login-footer{display:flex;justify-content:center;align-items:center;gap:9px;margin-top:19px;color:#a0adb2;font-size:9px;font-weight:850;letter-spacing:1.2px}
+.login-footer span:first-child{color:#d5a84f}
+#intro .pill{background:#e8f7f2;color:#008873}
+.timer{color:#15334d;font-weight:800}
+.timer.low{color:var(--red)}
+.bar{background:#e7eff0}
+.question{color:#1c3448}
+.option{transition:border-color .15s,background .15s,transform .15s}
+.option:hover{border-color:#7dc8b9;transform:translateY(-1px)}
+.option.selected{border-color:#00a389;background:#eaf8f4}
+.qnum.answered{background:#00a389;border-color:#00a389}
+.qnum.current{outline:3px solid #00a38930}
+@media(max-width:620px){body{padding:10px 8px;align-items:flex-start}.card{border-radius:18px;padding:18px}.welcome-brand{margin-bottom:18px}.hero{min-height:170px}.hero-art{right:-9px;transform:scale(.78);transform-origin:right center;opacity:.92}.hero-copy{max-width:68%}#login h1{font-size:32px}.welcome-desc{font-size:13px}.metric-row{gap:6px}.metric-card{padding:10px 8px;gap:6px}.metric-icon{width:28px;height:28px;flex-basis:28px;font-size:14px}.metric-card small{font-size:8px}.metric-card strong{font-size:10px;white-space:normal}.instructions{padding:15px 13px}.rule-copy span{font-size:11px}}
+@media(max-width:390px){.hero-art{opacity:.45}.hero-copy{max-width:100%}.metric-card{display:block}.metric-icon{margin-bottom:6px}.metric-card strong{font-size:10px}}
+
+</style></head>
+<body><main><div class="card">
+<section id="login">
+<div class="welcome-brand">
+  <div class="brand-symbol"><span>DPG</span><i></i></div>
+  <div class="brand-text"><strong>PSIKOTES DPG</strong><small>ASSESSMENT PLATFORM</small></div>
+  <span class="brand-chip"><b></b> CFIT 3B</span>
+</div>
+<div class="hero">
+  <div class="hero-copy">
+    <div class="eyebrow"><span class="sparkle">✦</span> LET'S GET STARTED</div>
+    <h1>Tes Kemampuan<br><em>Berpikir</em></h1>
+    <p class="welcome-desc">Selamat datang! Siapkan diri Anda, tetap tenang, dan kerjakan setiap soal dengan nyaman. Semangat!</p>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="art-circle circle-a">✦</div><div class="art-circle circle-b">✚</div>
+    <div class="art-main"><span>🧠</span></div>
+    <div class="art-dot dot-a"></div><div class="art-dot dot-b"></div><div class="art-dot dot-c"></div>
+    <div class="art-note">YOU<br>CAN DO IT!</div>
+  </div>
+</div>
+<div class="metric-row">
+  <div class="metric-card metric-green"><span class="metric-icon">⏱</span><div><small>DURASI TES</small><strong>22 menit 30 detik</strong></div></div>
+  <div class="metric-card metric-blue"><span class="metric-icon">🧩</span><div><small>JUMLAH SUBTES</small><strong>5 Bagian</strong></div></div>
+  <div class="metric-card metric-gold"><span class="metric-icon">📝</span><div><small>JUMLAH SOAL</small><strong>66 Soal</strong></div></div>
+</div>
+<div class="instructions">
+  <div class="instruction-head"><div class="instruction-title-icon">💡</div><div><strong>Sebelum Memulai</strong><small>Beberapa hal penting yang perlu diperhatikan</small></div></div>
+  <ul class="rule-list">
+    <li><span class="rule-icon ri-green">⏳</span><div class="rule-copy"><b>Perhatikan waktu</b><span>Setiap subtes memiliki batas waktu. Jika waktu habis, sistem otomatis melanjutkan ke bagian berikutnya.</span></div></li>
+    <li><span class="rule-icon ri-blue">🖥️</span><div class="rule-copy"><b>Satu soal dalam satu layar</b><span>Fokus pada soal yang sedang tampil. Gunakan daftar nomor untuk berpindah antarsoal.</span></div></li>
+    <li><span class="rule-icon ri-purple">🧭</span><div class="rule-copy"><b>Bebas mengatur navigasi</b><span>Anda dapat melewati soal dan kembali mengerjakannya selama waktu subtes masih tersedia.</span></div></li>
+    <li><span class="rule-icon ri-gold">⭐</span><div class="rule-copy"><b>Kerjakan dengan tenang</b><span>Jawaban salah tidak mengurangi nilai. Tetap teliti dan gunakan waktu sebaik mungkin.</span></div></li>
+    <li><span class="rule-icon ri-coral">🔒</span><div class="rule-copy"><b>Tetap di halaman tes</b><span>Hindari meninggalkan halaman. Tiga kali pelanggaran akan menghentikan tes secara otomatis.</span></div></li>
+  </ul>
+</div>
+<div class="token-panel">
+  <label for="token"><span class="token-label-icon">🎟️</span> MASUKKAN KODE TOKEN</label>
+  <input id="token" type="text" maxlength="12" autocomplete="off" placeholder="Contoh: K7M2QX" aria-label="Kode token peserta">
+  <div id="loginError" class="error" role="alert"></div>
+  <button id="startBtn" class="btn full" disabled>Mulai Tes <span aria-hidden="true">→</span></button>
+  <p class="small" style="text-align:center;margin:12px 0 0">Dengan menekan Mulai Tes, Anda menyatakan akan mengerjakan tes secara mandiri dan jujur. Token hanya dapat digunakan satu kali.</p>
+</div>
+<div class="login-footer"><span>✦</span> PSIKOTES DPG <span>•</span> CONFIDENTIAL ASSESSMENT</div>
+</section>
+<section id="intro" class="hidden"><span class="pill" id="partLabel"></span><h2 id="partName" style="margin-top:12px"></h2><div class="stats"><b>Jumlah soal</b><span>:</span><span id="partCount"></span><b>Waktu</b><span>:</span><span id="partTime"></span><b>Petunjuk</b><span>:</span><span id="partInstruction"></span></div><div class="instructions" id="partHow"></div><button id="beginBtn" class="btn full">Mulai Subtes</button><p class="small" style="text-align:center">Waktu mulai berjalan setelah tombol ditekan.</p></section>
+<section id="quiz" class="hidden"><div class="top"><span id="progress"></span><span id="timer" class="timer">--:--</span></div><div class="bar"><i id="timeBar"></i></div><div id="notice" class="notice hidden"></div><div id="question" class="question"></div><div id="questionImage" class="qimage"></div><div id="options" class="options"></div><div class="nav"><b>Daftar Nomor Soal</b><p class="small">Putih: belum dijawab · Biru: sudah dijawab</p><div id="navGrid" class="navgrid"></div><div class="actions"><button id="completeBtn" class="btn green" disabled>Selesai &amp; Lanjut</button></div><p id="answeredInfo" class="small"></p></div></section>
+<section id="done" class="hidden"><h2 id="doneTitle">Menyimpan hasil...</h2><p id="doneText" class="muted">Jangan tutup halaman ini.</p><button id="retryBtn" class="btn hidden">Kirim Ulang</button></section>
+</div></main>
+<script>
+// Isi dengan URL deployment Web App V2 yang berakhiran /exec setelah backend siap.
+const API_URL = 'PASTE_URL_DEPLOYMENT_WEB_APP_V2_DI_SINI';
+const MAX_VIOLATIONS = 3;
+const $ = id => document.getElementById(id);
+let token='', session=null, answers={}, violations=0, subtestIndex=0, questionIndex=0;
+let timerInterval=null, autosaveInterval=null, remainingSeconds=0, active=false, submitting=false, awayEpisode=false, autosaveBusy=false, pendingSave=false;
+let currentState=null;
+const screens=['login','intro','quiz','done'];
+function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));window.scrollTo(0,0)}
+function setError(id,msg){$(id).textContent=msg||''}
+async function api(action, data={}){
+ if(!API_URL || API_URL.includes('PASTE_URL')) throw new Error('URL deployment API V2 belum diatur.');
+ const response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...data})});
+ const result=await response.json(); if(!result || result.ok===false) throw new Error(result?.msg||'Permintaan gagal.'); return result;
+}
+function formatTime(sec){sec=Math.max(0,Math.floor(sec));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
+function subtestById(id){return session.subtes.findIndex(s=>Number(s.id)===Number(id))}
+function firstPendingSubtest(state){for(let id=1;id<=5;id++){const s=state.subtests[String(id)];if(!s||s.status==='NOT_STARTED')return id-1;}return 4}
+async function startOrResume(){
+ token=$('token').value.trim().toUpperCase();if(!token)return;
+ $('startBtn').disabled=true;setError('loginError','');
+ try{
+  try{await document.documentElement.requestFullscreen()}catch(_){/* fullscreen dibatasi browser/perangkat */}
+  const started=await api('start',{token});
+  session=started;answers=started.answers||{};violations=Number(started.violations||0);
+  const state=await api('sessionState',{token});currentState=state;answers=state.answers||answers;violations=Math.max(violations,Number(state.violations||0));
+  startAutosaveLoop();
+  if(state.activeSubtest){subtestIndex=subtestById(state.activeSubtest);if(subtestIndex<0)throw new Error('Nomor subtes aktif tidak ditemukan dalam paket soal.');await enterRunningSubtest(state);}
+  else {subtestIndex=firstPendingSubtest(state);if(state.subtests['5']?.status==='COMPLETED'||state.subtests['5']?.status==='EXPIRED'){await submitTest();return;}renderIntro();}
+ }catch(e){setError('loginError',e.message||'Tidak dapat memulai tes.');$('startBtn').disabled=false;exitFullscreen();}
+}
+function renderIntro(){const s=session.subtes[subtestIndex];$('partLabel').textContent='BAGIAN '+(subtestIndex+1)+' DARI 5';$('partName').textContent=s.nama||s.name;$('partCount').textContent=s.soal.length+' soal';$('partTime').textContent=String(s.menit).replace('.',',')+' menit';$('partInstruction').textContent=s.petunjuk||'';$('partHow').textContent=s.id===2?'Pilih dua jawaban yang berbeda dari kelompok lainnya.':s.id===5?'Masukkan jawaban berupa angka. Koma atau titik desimal dapat digunakan.':'Pilih jawaban yang paling tepat. Anda dapat berpindah menggunakan daftar nomor soal.';show('intro')}
+async function beginSubtest(){try{const id=Number(session.subtes[subtestIndex].id);const state=await api('startSubtest',{token,subtestId:id});currentState=state;await enterRunningSubtest(state)}catch(e){alert(e.message)}}
+async function enterRunningSubtest(state){const id=Number(state.activeSubtest||session.subtes[subtestIndex].id);subtestIndex=subtestById(id);const sub=state.subtests[String(id)];remainingSeconds=Number(sub?.remainingSeconds??session.subtes[subtestIndex].menit*60);active=true;questionIndex=0;renderQuestion();show('quiz');startTimer();}
+function answered(q){const v=answers[q.id];if(q.tipe==='isian')return typeof v==='string'&&v.trim()!=='';return Array.isArray(v)?v.length>=Number(q.pilih||1):v!==undefined&&v!==null&&v!==''}
+function renderNav(){const sub=session.subtes[subtestIndex],grid=$('navGrid');grid.innerHTML='';sub.soal.forEach((q,i)=>{const b=document.createElement('button');b.className='qnum'+(answered(q)?' answered':'')+(i===questionIndex?' current':'');b.type='button';b.textContent=i+1;b.onclick=()=>{questionIndex=i;renderQuestion()};grid.appendChild(b)});const count=sub.soal.filter(answered).length;$('answeredInfo').textContent='Terjawab '+count+' dari '+sub.soal.length+' soal.';$('completeBtn').disabled=count!==sub.soal.length;}
+function renderQuestion(){const sub=session.subtes[subtestIndex],q=sub.soal[questionIndex];if(!q)return;renderNav();$('progress').textContent=sub.nama+' · Soal '+(questionIndex+1)+'/'+sub.soal.length;$('question').textContent=q.soal+(Number(q.pilih)>1?' (pilih '+q.pilih+' jawaban)':'');$('questionImage').innerHTML='';if(q.gambar){const im=document.createElement('img');im.src=q.gambar;im.alt='Ilustrasi soal';$('questionImage').appendChild(im)}const box=$('options');box.innerHTML='';if(q.tipe==='isian'){box.className='options';const inp=document.createElement('input');inp.type='text';inp.inputMode='decimal';inp.autocomplete='off';inp.className='answer-input';inp.placeholder='Ketik jawaban angka';inp.value=answers[q.id]||'';inp.addEventListener('input',()=>{answers[q.id]=inp.value;renderNav();queueAutosave()});box.appendChild(inp);return;}
+ const fullImage=(q.opts||[]).every(o=>!o.text);box.className='options'+(fullImage?' letters':'');(q.opts||[]).forEach((o,i)=>{const key=String(o.key),btn=document.createElement('button');btn.type='button';btn.className='option'+([].concat(answers[q.id]||[]).includes(key)?' selected':'');const label=fullImage?key:(String.fromCharCode(65+i)+'. '+(o.text||''));btn.textContent=label;btn.onclick=()=>selectOption(q,key);box.appendChild(btn)});}
+function selectOption(q,key){if(Number(q.pilih)>1){let v=[].concat(answers[q.id]||[]);v=v.includes(key)?v.filter(x=>x!==key):(v.length<Number(q.pilih)?v.concat(key):v.slice(1).concat(key));answers[q.id]=v;}else answers[q.id]=key;renderQuestion();queueAutosave()}
+function queueAutosave(){pendingSave=true;saveAnswers().catch(e=>{$('notice').textContent='Koneksi terganggu. Jawaban akan dicoba simpan kembali.';$('notice').classList.remove('hidden')})}
+async function saveAnswers(){if(autosaveBusy||!pendingSave||!token||submitting)return;autosaveBusy=true;try{await api('autosave',{token,answers,violations});pendingSave=false;$('notice').classList.add('hidden')}finally{autosaveBusy=false}}
+function startAutosaveLoop(){clearInterval(autosaveInterval);autosaveInterval=setInterval(()=>{if(pendingSave)saveAnswers().catch(()=>{})},5000)}
+function startTimer(){clearInterval(timerInterval);updateTimer();timerInterval=setInterval(()=>{remainingSeconds=Math.max(0,remainingSeconds-1);updateTimer();if(remainingSeconds<=0)completeCurrentSubtest(true)},1000)}
+function updateTimer(){const sub=session.subtes[subtestIndex],total=Math.round(Number(sub.menit)*60);$('timer').textContent=formatTime(remainingSeconds);$('timer').classList.toggle('low',remainingSeconds<=30);$('timeBar').style.width=(100*remainingSeconds/total)+'%'}
+async function completeCurrentSubtest(expired=false){if(!active||submitting)return;active=false;clearInterval(timerInterval);try{if(pendingSave)await saveAnswers();const id=Number(session.subtes[subtestIndex].id);const result=await api('completeSubtest',{token,subtestId:id});currentState=result;if(id===5){await submitTest();return;}subtestIndex=id;renderIntro();}catch(e){active=true;startTimer();$('notice').textContent=e.message;$('notice').classList.remove('hidden')}}
+async function submitTest(){if(submitting)return;active=false;clearInterval(timerInterval);clearInterval(autosaveInterval);show('done');$('doneTitle').textContent='Menyimpan hasil tes...';$('doneText').textContent='Mohon jangan tutup halaman ini.';$('retryBtn').classList.add('hidden');try{if(pendingSave){autosaveBusy=false;await saveAnswers()}submitting=true;const r=await api('submit',{token,answers,violations});$('doneTitle').textContent='Tes selesai';$('doneText').textContent=violations>=MAX_VIOLATIONS?'Tes dihentikan karena mencapai batas pelanggaran. Jawaban yang tersimpan telah dikirim.':'Terima kasih. Jawaban tes berhasil disimpan.';exitFullscreen()}catch(e){submitting=false;$('doneTitle').textContent='Pengiriman belum berhasil';$('doneText').textContent='Periksa koneksi, lalu tekan Kirim Ulang. Jangan tutup halaman.';$('retryBtn').textContent='Kirim Ulang';$('retryBtn').classList.remove('hidden');$('retryBtn').onclick=submitTest}}
+function exitFullscreen(){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
+function flagViolation(){if(!active||awayEpisode||submitting)return;awayEpisode=true;violations++;$('notice').textContent='Peringatan: pelanggaran '+violations+'/'+MAX_VIOLATIONS+'.';$('notice').classList.remove('hidden');queueAutosave();if(violations>=MAX_VIOLATIONS)submitTest()}
+function resetAway(){if(!document.hidden&&document.hasFocus()&&document.fullscreenElement)awayEpisode=false}
+$('token').addEventListener('input',()=>{$('startBtn').disabled=!$('token').value.trim()});$('startBtn').addEventListener('click',startOrResume);$('beginBtn').addEventListener('click',beginSubtest);$('completeBtn').addEventListener('click',()=>completeCurrentSubtest(false));$('retryBtn').addEventListener('click',submitTest);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flagViolation();else resetAway()});document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)flagViolation();else resetAway()});window.addEventListener('blur',flagViolation);window.addEventListener('focus',resetAway);window.addEventListener('beforeunload',()=>{if(pendingSave&&!submitting){/* Autosave periodik adalah mekanisme utama; beforeunload tidak menjamin request selesai. */}});
+</script></body></html>
