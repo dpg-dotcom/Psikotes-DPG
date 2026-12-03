@@ -1,1 +1,596 @@
 
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="HR Dashboard Psikotes CFIT PT Dharma Perkasa Gemilang">
+
+  <title>HR Dashboard | Psikotes CFIT DPG</title>
+
+  <!-- Main CSS -->
+  <link rel="stylesheet" href="HR-Dashboard/css/hr-style.css">
+  <link rel="stylesheet" href="HR-Dashboard/css/hr-responsive.css">
+
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <!-- ExcelJS untuk pembuatan laporan Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs/dist/exceljs.min.js" defer></script>
+
+  <!-- HR Dashboard JavaScript -->
+  <script src="HR-Dashboard/js/hr-auth.js" defer></script>
+  <script src="HR-Dashboard/js/hr-dashboard.js" defer></script>
+  <script src="HR-Dashboard/js/hr-report.js" defer></script>
+  <script src="HR-Dashboard/js/hr-excel.js" defer></script>
+  <script src="HR-Dashboard/js/hr-admin.js" defer></script>
+  <script src="HR-Dashboard/js/hr-app.js" defer></script>
+</head>
+
+<body>
+
+  <!-- =====================================
+       LOGIN SECTION
+  ====================================== -->
+  <section id="loginSection" class="login-section">
+
+    <div class="login-card">
+
+      <div class="login-logo">
+        <img
+          src="HR-Dashboard/assets/dpg-logo.webp"
+          alt="Logo PT Dharma Perkasa Gemilang"
+        >
+      </div>
+
+      <div class="login-heading">
+        <span class="login-subtitle">PT DHARMA PERKASA GEMILANG</span>
+        <h1>HR Dashboard</h1>
+        <p>Psikotes CFIT 3B</p>
+      </div>
+
+      <div class="login-description">
+        <p>
+          Silakan masuk menggunakan akun Google HR
+          yang telah terdaftar pada sistem.
+        </p>
+      </div>
+
+      <div id="googleButton" class="google-login-container">
+        <!-- Google Sign-In button rendered by JavaScript -->
+      </div>
+
+      <div id="loginStatus" class="status-message" role="status" aria-live="polite">
+        Silakan login untuk melanjutkan.
+      </div>
+
+      <div class="login-footer">
+        <span>CFIT 3B Management System</span>
+        <span>Version 2.0</span>
+      </div>
+
+    </div>
+
+  </section>
+
+
+  <!-- =====================================
+       MAIN DASHBOARD
+  ====================================== -->
+  <section id="dashboardSection" class="dashboard-section" hidden>
+
+    <!-- HEADER -->
+    <header class="dashboard-header">
+
+      <div class="header-brand">
+
+        <div class="header-logo">
+          <img
+            src="HR-Dashboard/assets/dpg-logo.webp"
+            alt="Logo DPG"
+          >
+        </div>
+
+        <div class="header-title">
+          <h1>HR Dashboard</h1>
+          <p>Psychological Test Management System</p>
+        </div>
+
+      </div>
+
+      <div class="header-account">
+
+        <div class="account-information">
+          <span id="accountEmail">-</span>
+          <small id="accountRole">-</small>
+        </div>
+
+        <button
+          type="button"
+          id="btnRefresh"
+          class="btn btn-secondary"
+        >
+          <span>↻</span>
+          Muat Ulang
+        </button>
+
+        <button
+          type="button"
+          id="btnLogout"
+          class="btn btn-logout"
+        >
+          Keluar
+        </button>
+
+      </div>
+
+    </header>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="dashboard-main">
+
+      <!-- PAGE INTRODUCTION -->
+      <section class="page-intro">
+
+        <div>
+          <span class="section-eyebrow">HUMAN RESOURCES</span>
+          <h2>Hasil Psikotes Peserta</h2>
+          <p>
+            Monitoring dan pengelolaan hasil psikotes CFIT 3B.
+          </p>
+        </div>
+
+        <div class="system-status">
+          <span id="connectionIndicator" class="status-indicator"></span>
+          <span id="connectionStatus">Menunggu koneksi</span>
+        </div>
+
+      </section>
+
+
+      <!-- =====================================
+           SUMMARY CARDS
+      ====================================== -->
+      <section class="summary-grid" aria-label="Ringkasan hasil psikotes">
+
+        <article class="summary-card">
+
+          <div class="summary-card-label">
+            <span>Total Peserta Selesai</span>
+            <span class="summary-icon">♙</span>
+          </div>
+
+          <strong id="totalPeserta">0</strong>
+
+          <small>Peserta dengan status selesai</small>
+
+        </article>
+
+
+        <article class="summary-card">
+
+          <div class="summary-card-label">
+            <span>Rata-rata IQ Final</span>
+            <span class="summary-icon">◎</span>
+          </div>
+
+          <strong id="rataRataIQ">-</strong>
+
+          <small>Berdasarkan hasil peserta selesai</small>
+
+        </article>
+
+
+        <article class="summary-card">
+
+          <div class="summary-card-label">
+            <span>Data Terakhir</span>
+            <span class="summary-icon">◷</span>
+          </div>
+
+          <strong id="dataTerakhir" class="summary-date">-</strong>
+
+          <small>Waktu hasil terakhir tercatat</small>
+
+        </article>
+
+      </section>
+
+
+      <!-- =====================================
+           PARTICIPANT DATA
+      ====================================== -->
+      <section class="content-panel">
+
+        <div class="panel-heading">
+
+          <div>
+            <span class="section-eyebrow">DATA MANAGEMENT</span>
+            <h3>Data Hasil Peserta</h3>
+            <p>Data hanya menampilkan peserta dengan token selesai.</p>
+          </div>
+
+          <div class="panel-actions">
+
+            <button
+              type="button"
+              id="btnRefreshData"
+              class="btn btn-secondary"
+            >
+              Muat Data
+            </button>
+
+          </div>
+
+        </div>
+
+
+        <!-- FILTER TOOLBAR -->
+        <div class="filter-toolbar">
+
+          <div class="search-box">
+
+            <label for="searchInput">Pencarian</label>
+
+            <input
+              type="search"
+              id="searchInput"
+              placeholder="Cari nama atau token peserta..."
+              autocomplete="off"
+            >
+
+          </div>
+
+
+          <div class="filter-box">
+
+            <label for="filterKategori">Kategori IQ Final</label>
+
+            <select id="filterKategori">
+              <option value="">Semua Kategori</option>
+            </select>
+
+          </div>
+
+
+          <div class="filter-box">
+
+            <label for="filterTanggal">Tanggal Hasil</label>
+
+            <input
+              type="date"
+              id="filterTanggal"
+            >
+
+          </div>
+
+
+          <button
+            type="button"
+            id="btnResetFilter"
+            class="btn btn-outline"
+          >
+            Reset Filter
+          </button>
+
+        </div>
+
+
+        <!-- DATA STATUS -->
+        <div
+          id="dashboardMessage"
+          class="data-message"
+          role="status"
+          aria-live="polite"
+        >
+          Menunggu data dari server.
+        </div>
+
+
+        <!-- PARTICIPANT TABLE -->
+        <div class="table-container">
+
+          <table id="participantTable">
+
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Token</th>
+                <th>Nama Peserta</th>
+                <th>Total</th>
+                <th>IQ Final</th>
+                <th>Kategori IQ Final</th>
+                <th>Score Math</th>
+                <th id="detailHeader" hidden>Detail</th>
+              </tr>
+            </thead>
+
+            <tbody id="participantTableBody">
+
+              <tr>
+                <td colspan="8" class="empty-state">
+                  Data peserta belum dimuat.
+                </td>
+              </tr>
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+
+        <!-- TABLE FOOTER -->
+        <div class="table-footer">
+
+          <span id="tableInformation">
+            Menampilkan 0 peserta
+          </span>
+
+        </div>
+
+      </section>
+
+
+      <!-- =====================================
+           REPORT SECTION
+      ====================================== -->
+      <section class="content-panel report-panel">
+
+        <div class="panel-heading">
+
+          <div>
+            <span class="section-eyebrow">REPORT CENTER</span>
+            <h3>Laporan Psikotes</h3>
+            <p>
+              Pratinjau dan ekspor laporan berdasarkan filter aktif.
+            </p>
+          </div>
+
+        </div>
+
+
+        <div class="report-actions">
+
+          <div class="report-description">
+            <strong>Laporan Rekap Hasil</strong>
+            <p>
+              Berisi ringkasan hasil peserta yang telah menyelesaikan tes.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            id="btnPreviewReport"
+            class="btn btn-primary"
+          >
+            Lihat Rekap
+          </button>
+
+        </div>
+
+
+        <!-- ADMIN ONLY -->
+        <div id="adminReportActions" class="report-actions" hidden>
+
+          <div class="report-description">
+            <strong>Laporan Detail Jawaban</strong>
+            <p>
+              Berisi data rekap beserta 66 jawaban peserta.
+              Khusus HR Administrator.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            id="btnPreviewDetail"
+            class="btn btn-warning"
+          >
+            Lihat Detail Jawaban
+          </button>
+
+        </div>
+
+      </section>
+
+
+      <!-- =====================================
+           ADMIN SECTION
+      ====================================== -->
+      <section id="adminSection" class="content-panel admin-panel" hidden>
+
+        <div class="panel-heading">
+
+          <div>
+            <span class="section-eyebrow">ADMINISTRATION</span>
+            <h3>Administrasi Peserta</h3>
+            <p>
+              Fitur administrasi khusus HR Administrator.
+            </p>
+          </div>
+
+        </div>
+
+
+        <div class="admin-actions">
+
+          <div class="admin-action-card">
+
+            <div>
+              <strong>Koreksi Jawaban</strong>
+              <p>
+                Pengelolaan koreksi jawaban sesuai kewenangan Admin.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              id="btnCorrection"
+              class="btn btn-secondary"
+            >
+              Buka Koreksi
+            </button>
+
+          </div>
+
+
+          <div class="admin-action-card">
+
+            <div>
+              <strong>Pengulangan Tes</strong>
+              <p>
+                Pengelolaan retake peserta melalui prosedur yang aman.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              id="btnRetake"
+              class="btn btn-secondary"
+            >
+              Buka Retake
+            </button>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- FOOTER -->
+      <footer class="dashboard-footer">
+
+        <div>
+          <strong>PT Dharma Perkasa Gemilang</strong>
+          <span>CFIT 3B Management System</span>
+        </div>
+
+        <span>HR Dashboard V2.0</span>
+
+      </footer>
+
+    </main>
+
+  </section>
+
+
+  <!-- =====================================
+       REPORT PREVIEW MODAL
+  ====================================== -->
+  <div
+    id="previewModal"
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="previewTitle"
+    hidden
+  >
+
+    <div class="modal-backdrop" id="previewBackdrop"></div>
+
+    <div class="modal-container">
+
+      <div class="modal-header">
+
+        <div class="modal-brand">
+
+          <img
+            src="HR-Dashboard/assets/dpg-logo.webp"
+            alt="Logo DPG"
+          >
+
+          <div>
+            <h2 id="previewTitle">Pratinjau Laporan Psikotes</h2>
+            <p id="previewInformation">Menyiapkan data laporan...</p>
+          </div>
+
+        </div>
+
+
+        <button
+          type="button"
+          id="btnClosePreview"
+          class="btn btn-close"
+          aria-label="Tutup pratinjau"
+        >
+          ✕
+        </button>
+
+      </div>
+
+
+      <div class="modal-toolbar">
+
+        <button
+          type="button"
+          id="btnDownloadExcel"
+          class="btn btn-primary"
+        >
+          Ekspor Excel
+        </button>
+
+      </div>
+
+
+      <div class="preview-table-container">
+
+        <table id="previewTable">
+
+          <thead id="previewTableHead"></thead>
+
+          <tbody id="previewTableBody">
+
+            <tr>
+              <td class="empty-state">
+                Belum ada data laporan.
+              </td>
+            </tr>
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+  <!-- =====================================
+       GLOBAL NOTIFICATION
+  ====================================== -->
+  <div
+    id="notification"
+    class="notification"
+    role="status"
+    aria-live="polite"
+    hidden
+  >
+    <span id="notificationMessage"></span>
+  </div>
+
+
+  <!-- =====================================
+       LOADING OVERLAY
+  ====================================== -->
+  <div id="loadingOverlay" class="loading-overlay" hidden>
+
+    <div class="loading-content">
+
+      <div class="loading-spinner"></div>
+
+      <strong id="loadingMessage">Memproses...</strong>
+
+      <small>Mohon tunggu sebentar.</small>
+
+    </div>
+
+  </div>
+
+</body>
+</html>
