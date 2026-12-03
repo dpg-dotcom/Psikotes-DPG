@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="id">
 <head>
@@ -93,6 +92,63 @@ button{font:inherit;cursor:pointer}.btn{border:0;border-radius:10px;padding:13px
 @media(max-width:620px){body{padding:10px 8px;align-items:flex-start}.card{border-radius:18px;padding:18px}.welcome-brand{margin-bottom:18px}.hero{min-height:170px}.hero-art{right:-9px;transform:scale(.78);transform-origin:right center;opacity:.92}.hero-copy{max-width:68%}#login h1{font-size:32px}.welcome-desc{font-size:13px}.metric-row{gap:6px}.metric-card{padding:10px 8px;gap:6px}.metric-icon{width:28px;height:28px;flex-basis:28px;font-size:14px}.metric-card small{font-size:8px}.metric-card strong{font-size:10px;white-space:normal}.instructions{padding:15px 13px}.rule-copy span{font-size:11px}}
 @media(max-width:390px){.hero-art{opacity:.45}.hero-copy{max-width:100%}.metric-card{display:block}.metric-icon{margin-bottom:6px}.metric-card strong{font-size:10px}}
 
+
+/* Consistent visual treatment for subtest intro, active questions and completion */
+#intro, #quiz, #done{animation:screenIn .28s ease-out}
+@keyframes screenIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+#intro .pill{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;background:#e8f7f2;color:#008873;border:1px solid #d4eee6;letter-spacing:.65px}
+#intro h2{font-size:clamp(24px,4vw,31px);color:#18334b;letter-spacing:-.7px;margin:14px 0 17px}
+#intro .stats{display:grid;grid-template-columns:115px 12px minmax(0,1fr);gap:11px 7px;padding:18px;background:#f6faf9;border:1px solid #e5efed;border-radius:15px;margin:18px 0}
+#intro .stats b{font-size:13px;color:#3a5669}
+#intro .stats span{font-size:13px;color:#647887}
+#intro .instructions#partHow{background:linear-gradient(120deg,#f0faf7,#f3f7ff);border:1px solid #e1eeeb;color:#405d6e;font-size:14px;line-height:1.6}
+#beginBtn{min-height:54px;background:linear-gradient(105deg,#008873,#00b394);box-shadow:0 8px 18px #00a3892b;border-radius:12px}
+#intro .small{text-align:center;color:#89979f;font-size:12px;margin-top:12px}
+#quiz .top{display:flex;align-items:center;gap:12px;padding:13px 15px;margin:0 0 10px;background:#f1f8f6;border:1px solid #e0efeb;border-radius:13px;color:#29475a}
+#progress{font-size:13px;font-weight:750;letter-spacing:.1px}
+#timer{margin-left:auto;min-width:82px;text-align:center;padding:8px 12px;border-radius:11px;background:#e1f4ee;color:#007e6b;font-size:21px;font-weight:850;letter-spacing:.5px}
+#timer.low{background:#fff0e9;color:#c74747;animation:timerPulse 1s infinite}
+@keyframes timerPulse{50%{box-shadow:0 0 0 4px #f28a6820}}
+#quiz .bar{height:8px;background:#e9eff0;border-radius:99px;margin:0 0 20px;overflow:hidden}
+#quiz .bar>i{background:linear-gradient(90deg,#00a389,#2878d0);border-radius:99px;transition:width .35s}
+#quiz .notice{padding:12px 14px;border:1px solid #f1dfb9;background:#fff8e8;color:#946200;border-radius:12px;font-size:13px}
+#question{font-size:clamp(18px,3vw,22px);line-height:1.5;color:#1d3549;background:#fbfcfd;border:1px solid #e9eef0;border-radius:15px;padding:18px 19px;margin:0 0 15px}
+#questionImage{padding:8px 0 13px}
+#questionImage img{max-width:min(100%,650px);max-height:420px;object-fit:contain;border:1px solid #e9eef0;border-radius:13px;background:#fff;padding:8px}
+#options{gap:11px}
+#options .option{border:1.5px solid #dfe8e9;border-radius:13px;min-height:62px;background:#fff;padding:14px 15px;color:#30485c;box-shadow:0 3px 10px #23465b08}
+#options .option:hover{border-color:#80cbbd;background:#f8fdfb}
+#options .option.selected{border:2px solid #00a389;background:#eaf8f4;color:#006f60;box-shadow:0 4px 13px #00a38916}
+#options .answer-input{width:100%;border:1.5px solid #dce7e8;border-radius:12px;padding:15px;background:#fbfdfd}
+#options .answer-input:focus{outline:0;border-color:#00a389;box-shadow:0 0 0 4px #00a38918}
+#quiz .nav{border:1px solid #e7edef;border-radius:15px;padding:16px;margin-top:20px;background:#fbfcfc}
+#quiz .nav>b{display:block;color:#29465a;font-size:14px}
+#quiz .nav>p.small{font-size:11px;color:#8a989f;margin:5px 0 10px}
+#navGrid{grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+#navGrid .qnum{min-height:42px;border:1px solid #dce6e7;border-radius:10px;background:#fff;color:#587080;transition:transform .12s,border-color .12s}
+#navGrid .qnum:hover{transform:translateY(-1px);border-color:#8ccfc2}
+#navGrid .qnum.answered{background:#00a389;border-color:#00a389;color:#fff;box-shadow:0 3px 8px #00a38925}
+#navGrid .qnum.current{outline:3px solid #00a3892b;border-color:#007e6b}
+#quiz .actions{margin-top:15px}
+#completeBtn{min-height:49px;border-radius:11px;background:linear-gradient(105deg,#008873,#00a98e);box-shadow:0 6px 14px #00a38920}
+#completeBtn:disabled{background:#b8cbc7;box-shadow:none}
+#answeredInfo{font-size:12px;color:#7b8c95;margin:10px 0 0}
+#done{text-align:center;padding:34px 20px}
+#done:before{content:"✓";display:grid;place-items:center;width:66px;height:66px;margin:0 auto 18px;border-radius:22px;background:#e7f7f1;color:#009b83;font-size:34px;font-weight:800}
+#done h2{font-size:26px;color:#18334b;margin-bottom:9px}
+#done p{font-size:14px;line-height:1.6;color:#687b89}
+#retryBtn{background:linear-gradient(105deg,#2878d0,#4395e5);border-radius:11px;min-width:150px}
+@media(max-width:520px){
+  #intro .stats{grid-template-columns:94px 10px minmax(0,1fr);padding:14px;gap:9px 5px}
+  #quiz .top{padding:10px 11px}
+  #progress{font-size:11px}
+  #timer{font-size:18px;min-width:73px;padding:7px 9px}
+  #question{padding:15px;font-size:18px}
+  #navGrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+  #navGrid .qnum{min-height:39px}
+  #quiz .nav{padding:13px}
+}
+
 </style></head>
 <body><main><div class="card">
 <section id="login">
@@ -139,7 +195,7 @@ button{font:inherit;cursor:pointer}.btn{border:0;border-radius:10px;padding:13px
 <div class="login-footer"><span>✦</span> PSIKOTES DPG <span>•</span> CONFIDENTIAL ASSESSMENT</div>
 </section>
 <section id="intro" class="hidden"><span class="pill" id="partLabel"></span><h2 id="partName" style="margin-top:12px"></h2><div class="stats"><b>Jumlah soal</b><span>:</span><span id="partCount"></span><b>Waktu</b><span>:</span><span id="partTime"></span><b>Petunjuk</b><span>:</span><span id="partInstruction"></span></div><div class="instructions" id="partHow"></div><button id="beginBtn" class="btn full">Mulai Subtes</button><p class="small" style="text-align:center">Waktu mulai berjalan setelah tombol ditekan.</p></section>
-<section id="quiz" class="hidden"><div class="top"><span id="progress"></span><span id="timer" class="timer">--:--</span></div><div class="bar"><i id="timeBar"></i></div><div id="notice" class="notice hidden"></div><div id="question" class="question"></div><div id="questionImage" class="qimage"></div><div id="options" class="options"></div><div class="nav"><b>Daftar Nomor Soal</b><p class="small">Putih: belum dijawab · Biru: sudah dijawab</p><div id="navGrid" class="navgrid"></div><div class="actions"><button id="completeBtn" class="btn green" disabled>Selesai &amp; Lanjut</button></div><p id="answeredInfo" class="small"></p></div></section>
+<section id="quiz" class="hidden"><div class="top"><span id="progress"></span><span id="timer" class="timer">--:--</span></div><div class="bar"><i id="timeBar"></i></div><div id="notice" class="notice hidden"></div><div id="question" class="question"></div><div id="questionImage" class="qimage"></div><div id="options" class="options"></div><div class="nav"><b>Daftar Nomor Soal</b><p class="small">Putih: belum dijawab · Hijau: sudah dijawab</p><div id="navGrid" class="navgrid"></div><div class="actions"><button id="completeBtn" class="btn green" disabled>Selesai &amp; Lanjut</button></div><p id="answeredInfo" class="small"></p></div></section>
 <section id="done" class="hidden"><h2 id="doneTitle">Menyimpan hasil...</h2><p id="doneText" class="muted">Jangan tutup halaman ini.</p><button id="retryBtn" class="btn hidden">Kirim Ulang</button></section>
 </div></main>
 <script>
