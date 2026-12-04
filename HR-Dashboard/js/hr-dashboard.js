@@ -566,7 +566,7 @@ function hrRenderParticipantTable(data) {
 
     tbody.innerHTML = `
       <tr>
-        <td colspan="${isAdmin ? 8 : 7}" class="empty-state">
+        <td colspan="${isAdmin ? 7 : 6}" class="empty-state">
           Tidak ada peserta yang sesuai dengan filter.
         </td>
       </tr>
@@ -648,7 +648,7 @@ function hrRenderParticipantTable(data) {
 
       const detailCell = document.createElement("td");
 
-      detailCell.colSpan = 8;
+      detailCell.colSpan = 7;
 
       const detailContainer = document.createElement("div");
 
