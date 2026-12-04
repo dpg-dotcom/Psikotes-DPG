@@ -133,46 +133,48 @@ function hrEscape(value) {
    05. DATE HELPER
 ========================================================= */
 
-function hrFormatDate(value) {
-
+function hrFormatDateTime(value) {
   if (!value) return "-";
 
-  const date = new Date(value);
+  const text = String(value).trim();
+  let date;
 
-  if (Number.isNaN(date.getTime())) {
-    return String(value);
+  // Format Indonesia: DD/MM/YYYY atau DD-MM-YYYY
+  const indo = text.match(
+    /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/
+  );
+
+  if (indo) {
+    const day = Number(indo[1]);
+    const month = Number(indo[2]);
+    const year = Number(indo[3]);
+
+    date = new Date(year, month - 1, day);
+  } else {
+    // Format ISO: YYYY-MM-DD
+    const iso = text.match(
+      /^(\d{4})-(\d{2})-(\d{2})/
+    );
+
+    if (iso) {
+      date = new Date(
+        Number(iso[1]),
+        Number(iso[2]) - 1,
+        Number(iso[3])
+      );
+    } else {
+      date = new Date(value);
+    }
   }
+
+  if (Number.isNaN(date.getTime())) return "-";
 
   return new Intl.DateTimeFormat("id-ID", {
     day: "2-digit",
-    month: "short",
+    month: "long",
     year: "numeric"
   }).format(date);
-
 }
-
-
-function hrFormatDateTime(value) {
-
-  if (!value) return "-";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return String(value);
-  }
-
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit"
-  }).format(date);
-
-}
-
-
 /* =========================================================
    06. NUMBER HELPER
 ========================================================= */
