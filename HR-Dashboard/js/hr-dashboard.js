@@ -1460,14 +1460,28 @@ async function hrFinishAnswerCorrection(detailRow, row) {
     return;
   }
 
-  const confirmed = window.confirm(
-    "KONFIRMASI PENYIMPANAN KOREKSI\n\n" +
-    "Token: " + state.token + "\n" +
-    "Jumlah jawaban dikoreksi: " + correctionCount + "\n" +
-    "Alasan: " + note.trim() + "\n\n" +
-    "Jawaban yang dipilih akan disimpan dan nilai peserta dihitung ulang.\n\n" +
-    "Apakah Anda yakin ingin menyimpan koreksi?"
-  );
+
+  const participantName =
+    hrDashboardValue(row, "Nama") || "-";
+
+  const confirmed = await hrShowCorrectionConfirmModal({
+
+    title: "Konfirmasi Penyimpanan Koreksi",
+
+    message:
+      "Pastikan identitas peserta sudah benar sebelum menyimpan.\n\n" +
+      "Nama peserta: " + participantName + "\n" +
+      "Token: " + state.token + "\n" +
+      "Jumlah jawaban dikoreksi: " + correctionCount + "\n" +
+      "Alasan: " + note.trim() + "\n\n" +
+      "Jawaban yang dipilih akan disimpan dan nilai peserta dihitung ulang.\n\n" +
+      "Apakah Anda yakin ingin menyimpan koreksi ini?",
+
+    confirmText: "Ya, Simpan Koreksi",
+    cancelText: "Periksa Kembali"
+
+  });
+
 
   if (!confirmed) return;
 
@@ -1521,6 +1535,63 @@ async function hrFinishAnswerCorrection(detailRow, row) {
   }
 
 }
+
+/* =========================================================
+   14D. CANCEL ANSWER CORRECTION
+========================================================= */
+
+async function hrCancelAnswerCorrection(detailRow, row) {
+
+  const state = detailRow._correctionState;
+
+  if (!state || !state.editMode) return;
+
+  const correctionCount = Object.keys(
+    state.corrections || {}
+  ).length;
+
+  const participantName =
+    hrDashboardValue(row, "Nama") || "-";
+
+  // Jika sudah ada perubahan sementara, minta konfirmasi.
+  if (correctionCount > 0) {
+
+    const confirmed = await hrShowCorrectionConfirmModal({
+
+      title: "Konfirmasi Pembatalan",
+
+      message:
+        "Apakah Anda yakin ingin membatalkan penyuntingan?\n\n" +
+        "Nama peserta: " + participantName + "\n" +
+        "Token: " + state.token + "\n" +
+        "Jumlah koreksi sementara: " + correctionCount + "\n\n" +
+        "Seluruh perubahan sementara akan dibuang.\n" +
+        "Tidak ada perubahan yang disimpan ke Google Sheets.",
+
+      confirmText: "Ya, Batalkan",
+      cancelText: "Kembali Menyunting"
+
+    });
+
+    if (!confirmed) return;
+
+  }
+
+  // Hapus seluruh perubahan sementara.
+  state.editMode = false;
+  state.incorrect = {};
+  state.corrections = {};
+
+  // Tampilkan kembali jawaban asli peserta.
+  hrRenderParticipantAnswers(detailRow, row);
+
+  hrNotify(
+    "Penyuntingan dibatalkan. Tidak ada perubahan yang disimpan.",
+    "warning"
+  );
+
+}
+
 
 
 
