@@ -788,11 +788,28 @@ function hrRenderParticipantAnswers(detailRow, row) {
 
   const grid = document.createElement("div");
   grid.className = "answer-grid";
+   Object.assign(grid.style, {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
+  gap: "8px",
+  width: "100%"
+});
 
   answerHeaders.forEach(item => {
 
     const card = document.createElement("div");
     card.className = "answer";
+     Object.assign(card.style, {
+  minWidth: "0",
+  minHeight: "58px",
+  padding: "10px",
+  borderRadius: "9px",
+  display: "flex",
+  flexDirection: "column",
+  justifyContent: "center",
+  gap: "7px",
+  boxSizing: "border-box"
+});
 
     const label = document.createElement("b");
     label.textContent = item.header;
