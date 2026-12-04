@@ -729,7 +729,6 @@ function hrToggleParticipantDetail(index, button) {
    14. RENDER ADMIN ANSWERS & INLINE CORRECTION
 ========================================================= */
 
-
 function hrRenderParticipantAnswers(detailRow, row) {
 
   const container = detailRow.querySelector(".detail");
@@ -751,6 +750,8 @@ function hrRenderParticipantAnswers(detailRow, row) {
   }
 
   const token = hrDashboardValue(row, "Token");
+  const participantName =
+    hrDashboardValue(row, "Nama") || "-";
 
   if (!detailRow._correctionState) {
     detailRow._correctionState = {
@@ -767,8 +768,39 @@ function hrRenderParticipantAnswers(detailRow, row) {
   const headingRow = document.createElement("div");
   headingRow.className = "answer-heading-row";
 
+  Object.assign(headingRow.style, {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "10px",
+    marginBottom: "12px"
+  });
+
+  const headingInfo = document.createElement("div");
+
   const heading = document.createElement("strong");
   heading.textContent = "Rincian Jawaban Peserta";
+
+  const identity = document.createElement("div");
+  identity.textContent =
+    "Nama: " + participantName + " | Token: " + token;
+
+  Object.assign(identity.style, {
+    fontSize: "12px",
+    color: "#94a3b8",
+    marginTop: "5px"
+  });
+
+  headingInfo.append(heading, identity);
+
+  const actionGroup = document.createElement("div");
+
+  Object.assign(actionGroup.style, {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "8px"
+  });
 
   const actionButton = document.createElement("button");
   actionButton.type = "button";
@@ -786,7 +818,29 @@ function hrRenderParticipantAnswers(detailRow, row) {
     }
   });
 
-  headingRow.append(heading, actionButton);
+  actionGroup.appendChild(actionButton);
+
+  // TOMBOL BATALKAN
+  if (state.editMode) {
+
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.className = "btn btn-secondary";
+    cancelButton.textContent = "Batalkan";
+
+    Object.assign(cancelButton.style, {
+      border: "1px solid #ef4444",
+      color: "#f87171"
+    });
+
+    cancelButton.addEventListener("click", () => {
+      hrCancelAnswerCorrection(detailRow, row);
+    });
+
+    actionGroup.appendChild(cancelButton);
+  }
+
+  headingRow.append(headingInfo, actionGroup);
 
   // KELOMPOK SUBTES
   const groups = [
@@ -798,7 +852,6 @@ function hrRenderParticipantAnswers(detailRow, row) {
   ];
 
   const content = document.createElement("div");
-
   content.className = "answer-groups";
 
   groups.forEach(group => {
@@ -850,7 +903,6 @@ function hrRenderParticipantAnswers(detailRow, row) {
       const card = document.createElement("div");
       card.className = "answer";
 
-          
       Object.assign(card.style, {
         minWidth: "0",
         minHeight: "68px",
@@ -865,23 +917,24 @@ function hrRenderParticipantAnswers(detailRow, row) {
         boxSizing: "border-box",
         transition: "all 0.2s ease"
       });
-      
+
       const label = document.createElement("b");
       label.textContent = item.header;
-      
+
       Object.assign(label.style, {
         fontSize: "12px",
         color: "#a9bdd8"
       });
-      
+
       const value = document.createElement("span");
       value.textContent = String(item.value || "-");
-      
+
       Object.assign(value.style, {
         fontSize: "15px",
         fontWeight: "600",
         color: "#ffffff"
       });
+
       const correctionItem = state.incorrect[item.header];
 
       const correctedValue = correctionItem
@@ -890,28 +943,76 @@ function hrRenderParticipantAnswers(detailRow, row) {
 
       const isCorrected = correctedValue !== undefined;
 
-      const isIncorrect =
+      const isEditable =
         group.key !== "MTK" &&
         state.editMode &&
-        Boolean(correctionItem) &&
-        !isCorrected;
+        Boolean(correctionItem);
 
-      if (isIncorrect) {
+      // WARNA JAWABAN SALAH
+      if (isEditable && !isCorrected) {
+
         card.classList.add("is-wrong");
-        card.title = "Klik untuk mengoreksi jawaban ini";
 
-        card.addEventListener("click", () => {
+        Object.assign(card.style, {
+          background: "#7f1d1d",
+          border: "1px solid #ef4444",
+          cursor: "pointer"
+        });
+
+        card.title = "Klik untuk mengubah menjadi jawaban benar";
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+
+        value.textContent =
+          String(item.value || "-");
+
+      }
+
+      // WARNA JAWABAN YANG SUDAH DIPILIH UNTUK DIKOREKSI
+      if (isEditable && isCorrected) {
+
+        card.classList.add("is-corrected");
+
+        Object.assign(card.style, {
+          background: "#14532d",
+          border: "1px solid #22c55e",
+          cursor: "pointer"
+        });
+
+        card.title =
+          "Klik kembali untuk membatalkan koreksi jawaban ini";
+
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+
+        value.textContent = correctedValue;
+
+      }
+
+      // KLIK MERAH = KOREKSI
+      // KLIK HIJAU = KEMBALIKAN KE JAWABAN AWAL
+      if (isEditable) {
+
+        const toggleCorrection = () => {
           hrSelectAnswerCorrection(
             detailRow,
             row,
             item.header
           );
-        });
-      }
+        };
 
-      if (isCorrected) {
-        card.classList.add("is-corrected");
-        value.textContent = correctedValue;
+        card.addEventListener("click", toggleCorrection);
+
+        card.addEventListener("keydown", event => {
+          if (
+            event.key === "Enter" ||
+            event.key === " "
+          ) {
+            event.preventDefault();
+            toggleCorrection();
+          }
+        });
+
       }
 
       card.append(label, value);
@@ -925,9 +1026,7 @@ function hrRenderParticipantAnswers(detailRow, row) {
   });
 
   container.replaceChildren(headingRow, content);
-
 }
-
 /* =========================================================
    CUSTOM CONFIRMATION MODAL - HR CORRECTION
 ========================================================= */
@@ -1270,28 +1369,42 @@ if (!confirmed) return;
    14B. SELECT ONE ANSWER TO CORRECT
 ========================================================= */
 
-
-async function hrSelectAnswerCorrection(detailRow, row, header) {
+function hrSelectAnswerCorrection(detailRow, row, header) {
 
   const state = detailRow._correctionState;
+
+  if (!state || !state.editMode) return;
+
   const item = state.incorrect[header];
 
-  if (!state.editMode || !item) return;
+  if (!item) return;
 
-  const confirmed = await hrShowCorrectionConfirmModal({
-    title: "Konfirmasi Koreksi Jawaban",
+  const isAlreadyCorrected =
+    Object.prototype.hasOwnProperty.call(
+      state.corrections,
+      item.questionId
+    );
 
-    message:
-      "Koreksi jawaban " + header + "?\n\n" +
-      "Jawaban peserta: " + (item.currentAnswer || "-") + "\n" +
-      "Kunci jawaban: " + item.correctAnswer + "\n\n" +
-      "Apakah Anda yakin ingin mengganti jawaban ini?",
+  if (isAlreadyCorrected) {
 
-    confirmText: "Ya, Koreksi",
-    cancelText: "Batal"
-  });
+    // HIJAU DIKLIK KEMBALI MENJADI MERAH
+    // Hapus koreksi sementara dan kembalikan jawaban awal.
 
-  if (!confirmed) return;
+    delete state.corrections[item.questionId];
+
+    hrRenderParticipantAnswers(detailRow, row);
+
+    hrNotify(
+      "Koreksi " + header +
+      " dibatalkan. Jawaban awal peserta dikembalikan.",
+      "warning"
+    );
+
+    return;
+  }
+
+  // MERAH DIKLIK MENJADI HIJAU
+  // Simpan kunci jawaban ke perubahan sementara.
 
   state.corrections[item.questionId] =
     item.correctAnswer;
@@ -1299,7 +1412,8 @@ async function hrSelectAnswerCorrection(detailRow, row, header) {
   hrRenderParticipantAnswers(detailRow, row);
 
   hrNotify(
-    "Jawaban " + header + " dipilih untuk dikoreksi.",
+    "Jawaban " + header +
+    " dipilih untuk dikoreksi.",
     "success"
   );
 
