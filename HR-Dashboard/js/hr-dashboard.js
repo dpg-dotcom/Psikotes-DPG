@@ -1446,20 +1446,9 @@ async function hrFinishAnswerCorrection(detailRow, row) {
 
   }
 
-  const note = window.prompt(
-    "Tuliskan alasan koreksi jawaban peserta (minimal 5 karakter):"
-  );
-
-  if (note === null) return;
-
-  if (note.trim().length < 5) {
-    hrNotify(
-      "Alasan koreksi minimal 5 karakter.",
-      "warning"
-    );
-    return;
-  }
-
+ 
+  // Catatan otomatis untuk menjaga kompatibilitas backend.
+  const note = "Koreksi jawaban oleh HR Admin";
 
   const participantName =
     hrDashboardValue(row, "Nama") || "-";
@@ -1469,19 +1458,17 @@ async function hrFinishAnswerCorrection(detailRow, row) {
     title: "Konfirmasi Penyimpanan Koreksi",
 
     message:
-      "Pastikan identitas peserta sudah benar sebelum menyimpan.\n\n" +
+      "Periksa kembali identitas peserta sebelum menyimpan.\n\n" +
       "Nama peserta: " + participantName + "\n" +
       "Token: " + state.token + "\n" +
-      "Jumlah jawaban dikoreksi: " + correctionCount + "\n" +
-      "Alasan: " + note.trim() + "\n\n" +
-      "Jawaban yang dipilih akan disimpan dan nilai peserta dihitung ulang.\n\n" +
+      "Jumlah jawaban dikoreksi: " + correctionCount + "\n\n" +
+      "Jika Anda melanjutkan, koreksi akan disimpan dan nilai peserta dihitung ulang.\n\n" +
       "Apakah Anda yakin ingin menyimpan koreksi ini?",
 
-    confirmText: "Ya, Simpan Koreksi",
-    cancelText: "Periksa Kembali"
+    confirmText: "Ya, Simpan",
+    cancelText: "Kembali"
 
   });
-
 
   if (!confirmed) return;
 
