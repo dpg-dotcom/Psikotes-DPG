@@ -1,7 +1,7 @@
 
 /* =========================================================
    HR DASHBOARD V2
-   PARTICIPANT DASHBOARD MODULE
+   PARTICIPANT DASHBOARD MODULEfunction hrSelectAnswerCorrection
    File: HR-Dashboard/js/hr-dashboard.js
 ========================================================= */
 
@@ -850,17 +850,29 @@ function hrRenderParticipantAnswers(detailRow, row) {
       const card = document.createElement("div");
       card.className = "answer";
 
+          
       Object.assign(card.style, {
         minWidth: "0",
-        minHeight: "58px",
-        padding: "10px",
-        borderRadius: "9px",
+        minHeight: "68px",
+        padding: "12px",
+        border: "1px solid #33445f",
+        borderRadius: "8px",
+        background: "#1e293b",
         display: "flex",
         flexDirection: "column",
         justifyContent: "center",
-        gap: "7px",
-        boxSizing: "border-box"
+        gap: "8px",
+        boxSizing: "border-box",
+        transition: "all 0.2s ease"
       });
+      
+      label.style.fontSize = "12px";
+      label.style.color = "#a9bdd8";
+      
+      value.style.fontSize = "15px";
+      value.style.fontWeight = "600";
+      value.style.color = "#ffffff";
+
 
       const label = document.createElement("b");
       label.textContent = item.header;
@@ -1256,19 +1268,26 @@ if (!confirmed) return;
    14B. SELECT ONE ANSWER TO CORRECT
 ========================================================= */
 
-function hrSelectAnswerCorrection(detailRow, row, header) {
+
+async function hrSelectAnswerCorrection(detailRow, row, header) {
 
   const state = detailRow._correctionState;
   const item = state.incorrect[header];
 
   if (!state.editMode || !item) return;
 
-  const confirmed = window.confirm(
-    "Koreksi jawaban " + header + "?\n\n" +
-    "Jawaban peserta: " + (item.currentAnswer || "-") + "\n" +
-    "Kunci jawaban: " + item.correctAnswer + "\n\n" +
-    "Apakah Anda yakin ingin mengganti jawaban ini?"
-  );
+  const confirmed = await hrShowCorrectionConfirmModal({
+    title: "Konfirmasi Koreksi Jawaban",
+
+    message:
+      "Koreksi jawaban " + header + "?\n\n" +
+      "Jawaban peserta: " + (item.currentAnswer || "-") + "\n" +
+      "Kunci jawaban: " + item.correctAnswer + "\n\n" +
+      "Apakah Anda yakin ingin mengganti jawaban ini?",
+
+    confirmText: "Ya, Koreksi",
+    cancelText: "Batal"
+  });
 
   if (!confirmed) return;
 
@@ -1283,8 +1302,6 @@ function hrSelectAnswerCorrection(detailRow, row, header) {
   );
 
 }
-
-
 /* =========================================================
    14C. FINISH AND SAVE CORRECTIONS
 ========================================================= */
