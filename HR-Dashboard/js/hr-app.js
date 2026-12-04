@@ -28,8 +28,8 @@ const HR_CONFIG = Object.freeze({
    *
    * JANGAN menggunakan URL deployment V1.
    */
-  API_URL: "",
-
+ API_URL: "https://script.google.com/macros/s/AKfycbz9EnnxQ1XUScO1YYvTg7LvnNSf2jS0ikrqLXEdaErNtyh3xLycmT-p9_TrgMWyNPIb/exec",
+   
   /*
    * Isi dengan Google OAuth Web Client ID
    * yang sesuai dengan konfigurasi backend V2.
