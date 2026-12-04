@@ -303,6 +303,7 @@ function hrUpdateConnectionStatus(connected) {
    08. POPULATE CATEGORY FILTER
 ========================================================= */
 
+
 function hrPopulateCategoryFilter() {
 
   const select = $("filterKategori");
@@ -311,44 +312,34 @@ function hrPopulateCategoryFilter() {
 
   const currentValue = select.value;
 
-  const index = hrDashboardHeaderIndex(
-    "Kategori IQ Final"
-  );
-
-  if (index < 0) {
-    throw new Error(
-      "Kolom Kategori IQ Final tidak ditemukan."
-    );
-  }
-
+  // Urutan kategori tetap sesuai norma CFIT 3B.
   const categories = [
-    ...new Set(
-      HR_STATE.peserta
-        .map(row => String(row[index] || "").trim())
-        .filter(Boolean)
-    )
-  ].sort((a, b) =>
-    a.localeCompare(b, "id")
-  );
+    "Mentally Retardation",
+    "Borderline Defective",
+    "Low Average",
+    "Average",
+    "High Average",
+    "Superior",
+    "Very Superior",
+    "Genius"
+  ];
 
   select.innerHTML =
     '<option value="">Semua Kategori</option>' +
     categories.map(category => {
-
       const safe = hrEscape(category);
 
       return `
         <option value="${safe}">${safe}</option>
       `;
-
     }).join("");
 
+  // Pertahankan pilihan filter sebelumnya.
   if (categories.includes(currentValue)) {
     select.value = currentValue;
   }
 
 }
-
 
 /* =========================================================
    09. RENDER SUMMARY
