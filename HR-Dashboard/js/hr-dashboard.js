@@ -601,7 +601,6 @@ function hrRenderParticipantTable(data) {
       hrDashboardValue(row, "Waktu"),
       hrDashboardValue(row, "Token"),
       hrDashboardValue(row, "Nama"),
-      hrDashboardValue(row, "Total"),
       hrDashboardValue(row, "IQ Final"),
       hrDashboardValue(row, "Kategori IQ Final"),
       hrDashboardValue(row, "Score Math")
