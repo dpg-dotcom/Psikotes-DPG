@@ -1113,27 +1113,111 @@ if (!confirmed) return;
       );
     }
 
+   
+    // Validasi struktur pemetaan 50 soal Subtes 1–4.
+    const expectedCounts = {
+      1: 13,
+      2: 14,
+      3: 13,
+      4: 10
+    };
+
+    const availableHeaders = new Set(
+      HR_STATE.headers
+        .filter(header =>
+          /^S[1-4]_\d{2}$/.test(header)
+        )
+    );
+
+    const expectedTotal = 50;
+
+    if (availableHeaders.size !== expectedTotal) {
+      throw new Error(
+        "Struktur header koreksi tidak sesuai. " +
+        "Seharusnya tersedia 50 header Subtes 1–4."
+      );
+    }
+
     const incorrect = {};
+    const received = result.incorrect || [];
 
-    (result.incorrect || []).forEach(item => {
+    if (!Array.isArray(received)) {
+      throw new Error(
+        "Format daftar jawaban salah dari backend tidak valid."
+      );
+    }
 
-      const suffix = String(item.questionId || "")
-        .match(/(\d+)$/);
+    received.forEach(item => {
 
-      if (!suffix) return;
+      const questionId = String(
+        item.questionId || ""
+      ).trim();
+
+      const subtest = Number(item.subtest);
+
+      const suffix = questionId.match(/(\d+)$/);
+
+      if (!suffix) {
+        throw new Error(
+          "ID soal tidak memiliki nomor yang valid: " +
+          questionId
+        );
+      }
+
+      if (!Object.prototype.hasOwnProperty.call(
+        expectedCounts,
+        subtest
+      )) {
+        throw new Error(
+          "Subtes tidak boleh dikoreksi: " + subtest
+        );
+      }
 
       const questionNo = Number(suffix[1]);
+
+      if (
+        !Number.isInteger(questionNo) ||
+        questionNo < 1 ||
+        questionNo > expectedCounts[subtest]
+      ) {
+        throw new Error(
+          "Nomor soal di luar rentang Subtes " +
+          subtest + ": " + questionId
+        );
+      }
+
       const header =
-        "S" + item.subtest + "_" +
+        "S" + subtest + "_" +
         String(questionNo).padStart(2, "0");
 
+      if (!availableHeaders.has(header)) {
+        throw new Error(
+          "Header jawaban tidak ditemukan: " + header
+        );
+      }
+
+      if (incorrect[header]) {
+        throw new Error(
+          "Pemetaan soal ganda ditemukan: " + header
+        );
+      }
+
       incorrect[header] = {
-        questionId: item.questionId,
+        questionId,
         currentAnswer: item.currentAnswer,
         correctAnswer: item.correctAnswer
       };
 
     });
+
+    if (
+      result.incorrectCount !== undefined &&
+      Number(result.incorrectCount) !== received.length
+    ) {
+      throw new Error(
+        "Jumlah jawaban salah dari backend tidak konsisten."
+      );
+    }
 
     state.incorrect = incorrect;
     state.corrections = {};
