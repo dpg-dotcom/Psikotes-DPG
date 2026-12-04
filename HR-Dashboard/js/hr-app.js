@@ -34,7 +34,7 @@ const HR_CONFIG = Object.freeze({
    * Isi dengan Google OAuth Web Client ID
    * yang sesuai dengan konfigurasi backend V2.
    */
-  GOOGLE_CLIENT_ID: "",
+  GOOGLE_CLIENT_ID: "466817413435-am9r1rtk1rh0kt11c62cnhqojaq6ijn9.apps.googleusercontent.com",
 
   API_TIMEOUT: 30000,
 
