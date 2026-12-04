@@ -978,7 +978,11 @@ function hrDashboardModuleCheck() {
   return report;
 
 }
+document.addEventListener("DOMContentLoaded", () => {
+  hrBindDashboardEvents();
 
+  console.info("HR Dashboard events initialized.");
+});
 
 /* =========================================================
    END OF HR-DASHBOARD.JS
