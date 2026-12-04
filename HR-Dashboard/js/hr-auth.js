@@ -316,9 +316,16 @@ async function hrHandleGoogleCredential(response) {
       "success"
     );
 
+   
     /*
-     * Load data after successful authentication.
-     * Implemented in hr-dashboard.js.
+     * Reset loading state from authentication
+     * before loading dashboard data.
+     */
+
+    HR_STATE.isLoading = false;
+
+    /*
+     * Automatically load dashboard data.
      */
 
     if (typeof hrLoadDashboardData === "function") {
@@ -332,6 +339,7 @@ async function hrHandleGoogleCredential(response) {
       );
 
     }
+
 
   } catch (error) {
 
