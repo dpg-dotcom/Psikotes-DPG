@@ -866,20 +866,22 @@ function hrRenderParticipantAnswers(detailRow, row) {
         transition: "all 0.2s ease"
       });
       
-      label.style.fontSize = "12px";
-      label.style.color = "#a9bdd8";
-      
-      value.style.fontSize = "15px";
-      value.style.fontWeight = "600";
-      value.style.color = "#ffffff";
-
-
       const label = document.createElement("b");
       label.textContent = item.header;
-
+      
+      Object.assign(label.style, {
+        fontSize: "12px",
+        color: "#a9bdd8"
+      });
+      
       const value = document.createElement("span");
       value.textContent = String(item.value || "-");
-
+      
+      Object.assign(value.style, {
+        fontSize: "15px",
+        fontWeight: "600",
+        color: "#ffffff"
+      });
       const correctionItem = state.incorrect[item.header];
 
       const correctedValue = correctionItem
