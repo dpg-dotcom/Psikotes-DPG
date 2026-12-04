@@ -729,6 +729,7 @@ function hrToggleParticipantDetail(index, button) {
    14. RENDER ADMIN ANSWERS & INLINE CORRECTION
 ========================================================= */
 
+
 function hrRenderParticipantAnswers(detailRow, row) {
 
   const container = detailRow.querySelector(".detail");
@@ -762,6 +763,7 @@ function hrRenderParticipantAnswers(detailRow, row) {
 
   const state = detailRow._correctionState;
 
+  // HEADER
   const headingRow = document.createElement("div");
   headingRow.className = "answer-heading-row";
 
@@ -786,76 +788,286 @@ function hrRenderParticipantAnswers(detailRow, row) {
 
   headingRow.append(heading, actionButton);
 
-  const grid = document.createElement("div");
-  grid.className = "answer-grid";
-   Object.assign(grid.style, {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
-  gap: "8px",
-  width: "100%"
-});
+  // KELOMPOK SUBTES
+  const groups = [
+    { key: "S1", title: "Subtes 1", expected: 13 },
+    { key: "S2", title: "Subtes 2", expected: 14 },
+    { key: "S3", title: "Subtes 3", expected: 13 },
+    { key: "S4", title: "Subtes 4", expected: 10 },
+    { key: "MTK", title: "MTK", expected: 16 }
+  ];
 
-  answerHeaders.forEach(item => {
+  const content = document.createElement("div");
 
-    const card = document.createElement("div");
-    card.className = "answer";
-     Object.assign(card.style, {
-  minWidth: "0",
-  minHeight: "58px",
-  padding: "10px",
-  borderRadius: "9px",
-  display: "flex",
-  flexDirection: "column",
-  justifyContent: "center",
-  gap: "7px",
-  boxSizing: "border-box"
-});
+  content.className = "answer-groups";
 
-    const label = document.createElement("b");
-    label.textContent = item.header;
+  groups.forEach(group => {
 
-    const value = document.createElement("span");
-    value.textContent = String(item.value || "-");
+    const items = answerHeaders.filter(item =>
+      item.header.startsWith(group.key + "_")
+    );
 
-    const correctedValue = state.corrections[
-      state.incorrect[item.header]?.questionId
-    ];
+    if (items.length !== group.expected) {
+      throw new Error(
+        "Jumlah jawaban " + group.title +
+        " tidak sesuai. Ditemukan: " + items.length
+      );
+    }
 
-    const isCorrected =
-      correctedValue !== undefined;
+    // SECTION
+    const section = document.createElement("section");
+    section.className = "answer-section";
 
-    const isIncorrect =
-      state.editMode &&
-      Boolean(state.incorrect[item.header]) &&
-      !isCorrected;
+    Object.assign(section.style, {
+      marginTop: "18px",
+      width: "100%"
+    });
 
-    if (isIncorrect) {
-      card.classList.add("is-wrong");
-      card.title = "Klik untuk mengoreksi jawaban ini";
+    const sectionTitle = document.createElement("strong");
+    sectionTitle.textContent =
+      group.title + " — " + group.expected + " Soal";
 
-      card.addEventListener("click", () => {
-        hrSelectAnswerCorrection(
-          detailRow,
-          row,
-          item.header
-        );
+    Object.assign(sectionTitle.style, {
+      display: "block",
+      marginBottom: "10px",
+      fontSize: "14px"
+    });
+
+    // GRID
+    const grid = document.createElement("div");
+    grid.className = "answer-grid";
+
+    Object.assign(grid.style, {
+      display: "grid",
+      gridTemplateColumns:
+        "repeat(auto-fit, minmax(110px, 1fr))",
+      gap: "8px",
+      width: "100%"
+    });
+
+    items.forEach(item => {
+
+      const card = document.createElement("div");
+      card.className = "answer";
+
+      Object.assign(card.style, {
+        minWidth: "0",
+        minHeight: "58px",
+        padding: "10px",
+        borderRadius: "9px",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        gap: "7px",
+        boxSizing: "border-box"
       });
-    }
 
-    if (isCorrected) {
-      card.classList.add("is-corrected");
-      value.textContent = correctedValue;
-    }
+      const label = document.createElement("b");
+      label.textContent = item.header;
 
-    card.append(label, value);
-    grid.appendChild(card);
+      const value = document.createElement("span");
+      value.textContent = String(item.value || "-");
+
+      const correctionItem = state.incorrect[item.header];
+
+      const correctedValue = correctionItem
+        ? state.corrections[correctionItem.questionId]
+        : undefined;
+
+      const isCorrected = correctedValue !== undefined;
+
+      const isIncorrect =
+        group.key !== "MTK" &&
+        state.editMode &&
+        Boolean(correctionItem) &&
+        !isCorrected;
+
+      if (isIncorrect) {
+        card.classList.add("is-wrong");
+        card.title = "Klik untuk mengoreksi jawaban ini";
+
+        card.addEventListener("click", () => {
+          hrSelectAnswerCorrection(
+            detailRow,
+            row,
+            item.header
+          );
+        });
+      }
+
+      if (isCorrected) {
+        card.classList.add("is-corrected");
+        value.textContent = correctedValue;
+      }
+
+      card.append(label, value);
+      grid.appendChild(card);
+
+    });
+
+    section.append(sectionTitle, grid);
+    content.appendChild(section);
 
   });
 
-  container.replaceChildren(headingRow, grid);
+  container.replaceChildren(headingRow, content);
 
 }
 
+/* =========================================================
+   CUSTOM CONFIRMATION MODAL - HR CORRECTION
+========================================================= */
+
+function hrShowCorrectionConfirmModal(options = {}) {
+  return new Promise((resolve) => {
+    const {
+      title = "Konfirmasi",
+      message = "Apakah Anda yakin?",
+      confirmText = "Ya, Lanjutkan",
+      cancelText = "Batal"
+    } = options;
+
+    // Mencegah modal ganda
+    const existingModal = document.getElementById(
+      "hr-correction-confirm-modal"
+    );
+
+    if (existingModal) {
+      existingModal.remove();
+    }
+
+    const overlay = document.createElement("div");
+    overlay.id = "hr-correction-confirm-modal";
+
+    Object.assign(overlay.style, {
+      position: "fixed",
+      inset: "0",
+      zIndex: "99999",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: "20px",
+      background: "rgba(15, 23, 42, 0.65)",
+      backdropFilter: "blur(4px)"
+    });
+
+    const modal = document.createElement("div");
+
+    Object.assign(modal.style, {
+      width: "100%",
+      maxWidth: "420px",
+      background: "#ffffff",
+      borderRadius: "14px",
+      padding: "28px",
+      boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
+      fontFamily: "Arial, sans-serif",
+      animation: "hrModalFadeIn 0.2s ease"
+    });
+
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+
+    Object.assign(heading.style, {
+      margin: "0 0 12px",
+      fontSize: "19px",
+      fontWeight: "700",
+      color: "#172033"
+    });
+
+    const description = document.createElement("p");
+    description.textContent = message;
+
+    Object.assign(description.style, {
+      margin: "0 0 26px",
+      fontSize: "14px",
+      lineHeight: "1.6",
+      color: "#64748b"
+    });
+
+    const buttonContainer = document.createElement("div");
+
+    Object.assign(buttonContainer.style, {
+      display: "flex",
+      justifyContent: "flex-end",
+      gap: "10px"
+    });
+
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.textContent = cancelText;
+
+    Object.assign(cancelButton.style, {
+      padding: "10px 18px",
+      border: "1px solid #cbd5e1",
+      borderRadius: "8px",
+      background: "#ffffff",
+      color: "#334155",
+      fontSize: "14px",
+      fontWeight: "600",
+      cursor: "pointer"
+    });
+
+    const confirmButton = document.createElement("button");
+    confirmButton.type = "button";
+    confirmButton.textContent = confirmText;
+
+    Object.assign(confirmButton.style, {
+      padding: "10px 18px",
+      border: "none",
+      borderRadius: "8px",
+      background: "#2563eb",
+      color: "#ffffff",
+      fontSize: "14px",
+      fontWeight: "600",
+      cursor: "pointer"
+    });
+
+    let completed = false;
+
+    function closeModal(result) {
+      if (completed) return;
+
+      completed = true;
+      document.removeEventListener("keydown", handleKeydown);
+      overlay.remove();
+      resolve(result);
+    }
+
+    function handleKeydown(event) {
+      if (event.key === "Escape") {
+        closeModal(false);
+      }
+
+      if (event.key === "Enter") {
+        closeModal(true);
+      }
+    }
+
+    cancelButton.addEventListener("click", () => {
+      closeModal(false);
+    });
+
+    confirmButton.addEventListener("click", () => {
+      closeModal(true);
+    });
+
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) {
+        closeModal(false);
+      }
+    });
+
+    buttonContainer.append(cancelButton, confirmButton);
+    modal.append(heading, description, buttonContainer);
+    overlay.appendChild(modal);
+
+    document.body.appendChild(overlay);
+
+    document.addEventListener("keydown", handleKeydown);
+
+    cancelButton.focus();
+  });
+}
 
 /* =========================================================
    14A. START CORRECTION MODE
@@ -871,11 +1083,14 @@ async function hrStartAnswerCorrection(detailRow, row) {
     return;
   }
 
-  const confirmed = window.confirm(
-    "Apakah Anda yakin ingin menyunting jawaban peserta ini?"
-  );
+ const confirmed = await hrShowCorrectionConfirmModal({
+  title: "Konfirmasi Penyuntingan",
+  message: "Apakah Anda yakin ingin menyunting jawaban peserta ini?",
+  confirmText: "Ya, Lanjutkan",
+  cancelText: "Batal"
+});
 
-  if (!confirmed) return;
+if (!confirmed) return;
 
   const state = detailRow._correctionState;
 
