@@ -50,11 +50,12 @@ const HR_CONFIG = Object.freeze({
   },
 
   ACTIONS: {
-    AUTH: "hrAuth",
-    DATA: "hrData",
-    CORRECTION: "correction",
-    RETAKE: "retake"
-  }
+  AUTH: "hrAuth",
+  DATA: "hrData",
+  CORRECTION_CHECK: "correctionCheck",
+  CORRECTION: "correction",
+  RETAKE: "retake"
+}
 
 });
 
