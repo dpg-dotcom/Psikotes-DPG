@@ -729,6 +729,7 @@ function hrToggleParticipantDetail(index, button) {
    14. RENDER ADMIN ANSWERS & INLINE CORRECTION
 ========================================================= */
 
+
 function hrRenderParticipantAnswers(detailRow, row) {
 
   const container = detailRow.querySelector(".detail");
@@ -927,7 +928,6 @@ function hrRenderParticipantAnswers(detailRow, row) {
       });
 
       const value = document.createElement("span");
-      value.textContent = String(item.value || "-");
 
       Object.assign(value.style, {
         fontSize: "15px",
@@ -937,18 +937,46 @@ function hrRenderParticipantAnswers(detailRow, row) {
 
       const correctionItem = state.incorrect[item.header];
 
-      const correctedValue = correctionItem
-        ? state.corrections[correctionItem.questionId]
-        : undefined;
-
-      const isCorrected = correctedValue !== undefined;
-
       const isEditable =
         group.key !== "MTK" &&
         state.editMode &&
         Boolean(correctionItem);
 
-      // WARNA JAWABAN SALAH
+      // NILAI DEFAULT
+      let displayValue = String(item.value || "-");
+
+      // STATUS KOREKSI
+      let isCorrected = false;
+
+      if (correctionItem) {
+
+        const questionId = correctionItem.questionId;
+
+        const hasPendingChange =
+          Object.prototype.hasOwnProperty.call(
+            state.corrections,
+            questionId
+          );
+
+        // Jika ada perubahan sementara, gunakan perubahan tersebut.
+        // Jika tidak, gunakan status koreksi yang sudah tersimpan.
+        isCorrected = hasPendingChange
+          ? state.corrections[questionId] !== null
+          : Boolean(correctionItem.isCorrected);
+
+        // Tampilkan jawaban sesuai status yang diinginkan.
+        displayValue = isCorrected
+          ? String(correctionItem.correctAnswer || "-")
+          : String(
+              correctionItem.originalAnswer ??
+              item.value ??
+              "-"
+            );
+      }
+
+      value.textContent = displayValue;
+
+      // WARNA MERAH: BELUM DIKOREKSI
       if (isEditable && !isCorrected) {
 
         card.classList.add("is-wrong");
@@ -959,16 +987,12 @@ function hrRenderParticipantAnswers(detailRow, row) {
           cursor: "pointer"
         });
 
-        card.title = "Klik untuk mengubah menjadi jawaban benar";
-        card.setAttribute("role", "button");
-        card.setAttribute("tabindex", "0");
-
-        value.textContent =
-          String(item.value || "-");
+        card.title =
+          "Klik untuk mengubah menjadi jawaban benar";
 
       }
 
-      // WARNA JAWABAN YANG SUDAH DIPILIH UNTUK DIKOREKSI
+      // WARNA HIJAU: SUDAH DIKOREKSI
       if (isEditable && isCorrected) {
 
         card.classList.add("is-corrected");
@@ -982,16 +1006,13 @@ function hrRenderParticipantAnswers(detailRow, row) {
         card.title =
           "Klik kembali untuk membatalkan koreksi jawaban ini";
 
-        card.setAttribute("role", "button");
-        card.setAttribute("tabindex", "0");
-
-        value.textContent = correctedValue;
-
       }
 
-      // KLIK MERAH = KOREKSI
-      // KLIK HIJAU = KEMBALIKAN KE JAWABAN AWAL
+      // INTERAKSI KOREKSI
       if (isEditable) {
+
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
 
         const toggleCorrection = () => {
           hrSelectAnswerCorrection(
@@ -1186,6 +1207,7 @@ function hrShowCorrectionConfirmModal(options = {}) {
    14A. START CORRECTION MODE
 ========================================================= */
 
+
 async function hrStartAnswerCorrection(detailRow, row) {
 
   if (!hrCanReadDetails() || !hrIsAdmin()) {
@@ -1196,16 +1218,25 @@ async function hrStartAnswerCorrection(detailRow, row) {
     return;
   }
 
- const confirmed = await hrShowCorrectionConfirmModal({
-  title: "Konfirmasi Penyuntingan",
-  message: "Apakah Anda yakin ingin menyunting jawaban peserta ini?",
-  confirmText: "Ya, Lanjutkan",
-  cancelText: "Batal"
-});
-
-if (!confirmed) return;
-
   const state = detailRow._correctionState;
+
+  const participantName =
+    hrDashboardValue(row, "Nama") || "-";
+
+  const confirmed = await hrShowCorrectionConfirmModal({
+    title: "Konfirmasi Peserta",
+
+    message:
+      "Pastikan peserta yang akan disunting sudah benar.\n\n" +
+      "Nama peserta: " + participantName + "\n" +
+      "Token: " + state.token + "\n\n" +
+      "Apakah Anda ingin melanjutkan penyuntingan?",
+
+    confirmText: "Ya, Lanjutkan",
+    cancelText: "Kembali"
+  });
+
+  if (!confirmed) return;
 
   try {
 
@@ -1221,13 +1252,10 @@ if (!confirmed) return;
 
     if (!result || result.ok !== true) {
       throw new Error(
-        result?.msg ||
-        "Pemeriksaan jawaban gagal."
+        result?.msg || "Pemeriksaan jawaban gagal."
       );
     }
 
-   
-    // Validasi struktur pemetaan 50 soal Subtes 1–4.
     const expectedCounts = {
       1: 13,
       2: 14,
@@ -1236,15 +1264,12 @@ if (!confirmed) return;
     };
 
     const availableHeaders = new Set(
-      HR_STATE.headers
-        .filter(header =>
-          /^S[1-4]_\d{2}$/.test(header)
-        )
+      HR_STATE.headers.filter(header =>
+        /^S[1-4]_\d{2}$/.test(header)
+      )
     );
 
-    const expectedTotal = 50;
-
-    if (availableHeaders.size !== expectedTotal) {
+    if (availableHeaders.size !== 50) {
       throw new Error(
         "Struktur header koreksi tidak sesuai. " +
         "Seharusnya tersedia 50 header Subtes 1–4."
@@ -1252,15 +1277,19 @@ if (!confirmed) return;
     }
 
     const incorrect = {};
-    const received = result.incorrect || [];
+    const receivedIncorrect = result.incorrect || [];
+    const receivedCorrected = result.corrected || [];
 
-    if (!Array.isArray(received)) {
+    if (
+      !Array.isArray(receivedIncorrect) ||
+      !Array.isArray(receivedCorrected)
+    ) {
       throw new Error(
-        "Format daftar jawaban salah dari backend tidak valid."
+        "Format data jawaban dari backend tidak valid."
       );
     }
 
-    received.forEach(item => {
+    function registerCorrectionItem(item, isCorrected) {
 
       const questionId = String(
         item.questionId || ""
@@ -1272,8 +1301,7 @@ if (!confirmed) return;
 
       if (!suffix) {
         throw new Error(
-          "ID soal tidak memiliki nomor yang valid: " +
-          questionId
+          "ID soal tidak valid: " + questionId
         );
       }
 
@@ -1315,41 +1343,81 @@ if (!confirmed) return;
         );
       }
 
+      const originalAnswer =
+        item.originalAnswer ?? item.currentAnswer ?? "";
+
+      const correctAnswer =
+        item.correctAnswer ?? "";
+
+      if (
+        String(correctAnswer).trim() === ""
+      ) {
+        throw new Error(
+          "Kunci jawaban kosong untuk soal " + questionId
+        );
+      }
+
       incorrect[header] = {
         questionId,
-        currentAnswer: item.currentAnswer,
-        correctAnswer: item.correctAnswer
+        originalAnswer,
+        currentAnswer: item.currentAnswer ?? originalAnswer,
+        correctAnswer,
+        isCorrected
       };
 
+    }
+
+    // Jawaban salah yang belum pernah dikoreksi.
+    receivedIncorrect.forEach(item => {
+      registerCorrectionItem(item, false);
     });
+
+    // Jawaban salah yang sudah pernah dikoreksi dan disimpan.
+    receivedCorrected.forEach(item => {
+      registerCorrectionItem(item, true);
+    });
+
+    const totalIncorrect =
+      receivedIncorrect.length + receivedCorrected.length;
 
     if (
       result.incorrectCount !== undefined &&
-      Number(result.incorrectCount) !== received.length
+      Number(result.incorrectCount) !== receivedIncorrect.length
     ) {
       throw new Error(
-        "Jumlah jawaban salah dari backend tidak konsisten."
+        "Jumlah jawaban salah yang belum dikoreksi tidak konsisten."
       );
     }
 
+    // Simpan status awal dari backend.
     state.incorrect = incorrect;
+
+    // Perubahan sementara dimulai dalam keadaan kosong.
+    // Status koreksi tersimpan tetap dibaca dari item.isCorrected.
     state.corrections = {};
+
     state.editMode = true;
 
     hrRenderParticipantAnswers(detailRow, row);
 
-    if (!result.incorrectCount) {
+    if (totalIncorrect === 0) {
+
       hrNotify(
         "Tidak ditemukan jawaban salah pada Subtes 1–4.",
         "success"
       );
+
     } else {
+
       hrNotify(
-        result.incorrectCount +
-        " jawaban salah ditemukan. Pilih jawaban yang ingin dikoreksi.",
-        "warning",
+        totalIncorrect +
+        " jawaban salah ditemukan, termasuk " +
+        receivedCorrected.length +
+        " jawaban yang sudah pernah dikoreksi.",
+        "success",
         5000
       );
+
     }
 
   } catch (error) {
@@ -1363,11 +1431,10 @@ if (!confirmed) return;
   }
 
 }
-
-
 /* =========================================================
    14B. SELECT ONE ANSWER TO CORRECT
 ========================================================= */
+
 
 function hrSelectAnswerCorrection(detailRow, row, header) {
 
@@ -1379,44 +1446,49 @@ function hrSelectAnswerCorrection(detailRow, row, header) {
 
   if (!item) return;
 
-  const isAlreadyCorrected =
-    Object.prototype.hasOwnProperty.call(
-      state.corrections,
-      item.questionId
+  const questionId = item.questionId;
+
+  if (!questionId) {
+    console.error(
+      "Question ID tidak ditemukan untuk:",
+      header
     );
-
-  if (isAlreadyCorrected) {
-
-    // HIJAU DIKLIK KEMBALI MENJADI MERAH
-    // Hapus koreksi sementara dan kembalikan jawaban awal.
-
-    delete state.corrections[item.questionId];
-
-    hrRenderParticipantAnswers(detailRow, row);
-
-    hrNotify(
-      "Koreksi " + header +
-      " dibatalkan. Jawaban awal peserta dikembalikan.",
-      "warning"
-    );
-
     return;
   }
 
-  // MERAH DIKLIK MENJADI HIJAU
-  // Simpan kunci jawaban ke perubahan sementara.
+  // Periksa apakah sudah ada perubahan sementara.
+  const hasPendingChange =
+    Object.prototype.hasOwnProperty.call(
+      state.corrections,
+      questionId
+    );
 
-  state.corrections[item.questionId] =
-    item.correctAnswer;
+  // Tentukan status koreksi saat ini.
+  const currentlyCorrected = hasPendingChange
+    ? state.corrections[questionId] !== null
+    : Boolean(item.isCorrected);
 
+  // Balik status koreksi.
+  const desiredCorrected = !currentlyCorrected;
+
+  // Jika status yang dipilih sama dengan status tersimpan,
+  // hapus perubahan sementara.
+  if (desiredCorrected === Boolean(item.isCorrected)) {
+
+    delete state.corrections[questionId];
+
+  } else {
+
+    // Jika dikoreksi, kirim jawaban benar.
+    // Jika dibatalkan, kirim null.
+    state.corrections[questionId] = desiredCorrected
+      ? item.correctAnswer
+      : null;
+
+  }
+
+  // Perbarui tampilan tanpa mengubah Google Sheets.
   hrRenderParticipantAnswers(detailRow, row);
-
-  hrNotify(
-    "Jawaban " + header +
-    " dipilih untuk dikoreksi.",
-    "success"
-  );
-
 }
 /* =========================================================
    14C. FINISH AND SAVE CORRECTIONS
@@ -1426,11 +1498,24 @@ async function hrFinishAnswerCorrection(detailRow, row) {
 
   const state = detailRow._correctionState;
 
-  const corrections = state.corrections || {};
-  const correctionCount = Object.keys(corrections).length;
+  if (!state || !state.editMode) return;
 
-  // Jika tidak ada jawaban dipilih, cukup keluar dari mode sunting.
-  if (!correctionCount) {
+  const corrections = state.corrections || {};
+
+  // Hitung seluruh perubahan, termasuk pembatalan koreksi.
+  const correctionEntries = Object.entries(corrections);
+  const correctionCount = correctionEntries.length;
+
+  const applyCount = correctionEntries.filter(
+    ([, value]) => value !== null && value !== ""
+  ).length;
+
+  const revertCount = correctionEntries.filter(
+    ([, value]) => value === null || value === ""
+  ).length;
+
+  // Tidak ada perubahan sementara.
+  if (correctionCount === 0) {
 
     state.editMode = false;
     state.incorrect = {};
@@ -1443,60 +1528,76 @@ async function hrFinishAnswerCorrection(detailRow, row) {
     );
 
     return;
-
   }
-
- 
-  // Catatan otomatis untuk menjaga kompatibilitas backend.
-  const note = "Koreksi jawaban oleh HR Admin";
 
   const participantName =
     hrDashboardValue(row, "Nama") || "-";
 
+  const participantToken = state.token;
+
+  // Pastikan identitas peserta tersedia.
+  if (!participantToken) {
+    hrNotify(
+      "Token peserta tidak ditemukan. Penyimpanan dibatalkan.",
+      "error"
+    );
+    return;
+  }
+
+  // Catatan otomatis untuk kompatibilitas backend.
+  const note = "Koreksi jawaban oleh HR Admin";
+
+  // Konfirmasi sebelum menyimpan.
   const confirmed = await hrShowCorrectionConfirmModal({
 
-    title: "Konfirmasi Penyimpanan Koreksi",
+    title: "Konfirmasi Penyimpanan Perubahan",
 
     message:
-      "Periksa kembali identitas peserta sebelum menyimpan.\n\n" +
-      "Nama peserta: " + participantName + "\n" +
-      "Token: " + state.token + "\n" +
-      "Jumlah jawaban dikoreksi: " + correctionCount + "\n\n" +
-      "Jika Anda melanjutkan, koreksi akan disimpan dan nilai peserta dihitung ulang.\n\n" +
-      "Apakah Anda yakin ingin menyimpan koreksi ini?",
+      "Pastikan identitas peserta sudah benar.\\n\\n" +
+      "Nama peserta: " + participantName + "\\n" +
+      "Token: " + participantToken + "\\n\\n" +
+      "Rincian perubahan:\\n" +
+      "• Koreksi jawaban baru: " + applyCount + "\\n" +
+      "• Pembatalan koreksi lama: " + revertCount + "\\n" +
+      "• Total perubahan: " + correctionCount + "\\n\\n" +
+      "Nilai peserta akan dihitung ulang setelah perubahan disimpan.\\n\\n" +
+      "Apakah Anda yakin ingin melanjutkan?",
 
     confirmText: "Ya, Simpan",
     cancelText: "Kembali"
 
   });
 
+  // HR memilih kembali.
+  // Perubahan sementara tetap tersedia untuk diedit.
   if (!confirmed) return;
 
   try {
 
     hrAdminRequireAccess("correction.write");
 
-    hrShowLoading("Menyimpan koreksi jawaban...");
+    hrShowLoading("Menyimpan perubahan jawaban...");
 
     const result = await hrApiRequest(
       HR_CONFIG.ACTIONS.CORRECTION,
       {
         idToken: HR_STATE.idToken,
-        token: state.token,
-        corrections,
-        note: note.trim()
+        token: participantToken,
+        corrections: corrections,
+        note: note
       }
     );
 
     if (!result || result.ok !== true) {
       throw new Error(
         result?.msg ||
-        "Backend menolak penyimpanan koreksi."
+        "Backend menolak penyimpanan perubahan jawaban."
       );
     }
 
+    // Berhasil disimpan.
     hrNotify(
-      "Koreksi berhasil disimpan. IQ Final: " +
+      "Perubahan jawaban berhasil disimpan. IQ Final: " +
       (result.iqFinal ?? "-"),
       "success",
       6000
@@ -1506,13 +1607,15 @@ async function hrFinishAnswerCorrection(detailRow, row) {
     state.incorrect = {};
     state.corrections = {};
 
-    // Tutup loading sebelum memuat ulang dashboard.
     hrHideLoading();
 
+    // Muat ulang data agar tampilan menggunakan data terbaru.
     await hrLoadDashboardData();
 
   } catch (error) {
 
+    // Jika gagal, perubahan sementara tidak dihapus.
+    // HR dapat mencoba menyimpan kembali.
     hrHandleError(error, "Penyimpanan Koreksi");
 
   } finally {
@@ -1522,7 +1625,6 @@ async function hrFinishAnswerCorrection(detailRow, row) {
   }
 
 }
-
 /* =========================================================
    14D. CANCEL ANSWER CORRECTION
 ========================================================= */
