@@ -204,7 +204,9 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbz9EnnxQ1XUScO1YYvTg7Lv
 const MAX_VIOLATIONS = 3;
 const $ = id => document.getElementById(id);
 let token='', session=null, answers={}, violations=0, subtestIndex=0, questionIndex=0;
-let timerInterval=null, autosaveInterval=null, remainingSeconds=0, active=false, submitting=false, awayEpisode=false, pendingSave=false, autosavePromise=null, violationFinalizing=false;
+let timerInterval=null, autosaveInterval=null, autosaveDebounce=null, remainingSeconds=0, active=false, submitting=false, awayEpisode=false, pendingSave=false, autosavePromise=null, violationFinalizing=false;
+const AUTOSAVE_DEBOUNCE_MS = 1200;
+const AUTOSAVE_INTERVAL_MS = 7000;
 let currentState=null;
 const screens=['login','intro','quiz','done'];
 function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));window.scrollTo(0,0)}
@@ -236,10 +238,27 @@ async function beginSubtest(){try{const id=Number(session.subtes[subtestIndex].i
 async function enterRunningSubtest(state){const id=Number(state.activeSubtest||session.subtes[subtestIndex].id);subtestIndex=subtestById(id);const sub=state.subtests[String(id)];remainingSeconds=Number(sub?.remainingSeconds??session.subtes[subtestIndex].menit*60);active=true;questionIndex=0;renderQuestion();show('quiz');startTimer();}
 function answered(q){const v=answers[q.id];if(q.tipe==='isian')return typeof v==='string'&&v.trim()!=='';return Array.isArray(v)?v.length>=Number(q.pilih||1):v!==undefined&&v!==null&&v!==''}
 function renderNav(){const sub=session.subtes[subtestIndex],grid=$('navGrid');grid.innerHTML='';sub.soal.forEach((q,i)=>{const b=document.createElement('button');b.className='qnum'+(answered(q)?' answered':'')+(i===questionIndex?' current':'');b.type='button';b.textContent=i+1;b.onclick=()=>{questionIndex=i;renderQuestion()};grid.appendChild(b)});const count=sub.soal.filter(answered).length;$('answeredInfo').textContent='Terjawab '+count+' dari '+sub.soal.length+' soal.';$('completeBtn').disabled=count!==sub.soal.length;}
-function renderQuestion(){const sub=session.subtes[subtestIndex],q=sub.soal[questionIndex];if(!q)return;renderNav();$('progress').textContent=sub.nama+' · Soal '+(questionIndex+1)+'/'+sub.soal.length;$('question').textContent=q.soal+(Number(q.pilih)>1?' (pilih '+q.pilih+' jawaban)':'');$('questionImage').innerHTML='';if(q.gambar){const im=document.createElement('img');im.src=q.gambar;im.alt='Ilustrasi soal';$('questionImage').appendChild(im)}const box=$('options');box.innerHTML='';if(q.tipe==='isian'){box.className='options';const inp=document.createElement('input');inp.type='text';inp.inputMode='decimal';inp.autocomplete='off';inp.className='answer-input';inp.placeholder='Ketik jawaban angka';inp.value=answers[q.id]||'';inp.addEventListener('input',()=>{answers[q.id]=inp.value;renderNav();queueAutosave()});box.appendChild(inp);return;}
+function renderQuestion(){const sub=session.subtes[subtestIndex],q=sub.soal[questionIndex];if(!q)return;renderNav();$('progress').textContent=sub.nama+' · Soal '+(questionIndex+1)+'/'+sub.soal.length;$('question').textContent=q.soal+(Number(q.pilih)>1?' (pilih '+q.pilih+' jawaban)':'');const imageBox=$('questionImage');const currentImage=imageBox.querySelector('img');if(q.gambar){if(!currentImage||currentImage.dataset.src!==q.gambar){imageBox.innerHTML='';const im=document.createElement('img');im.src=q.gambar;im.dataset.src=q.gambar;im.alt='Ilustrasi soal';imageBox.appendChild(im)}}else{imageBox.innerHTML=''}const box=$('options');box.innerHTML='';if(q.tipe==='isian'){box.className='options';const inp=document.createElement('input');inp.type='text';inp.inputMode='decimal';inp.autocomplete='off';inp.className='answer-input';inp.placeholder='Ketik jawaban angka';inp.value=answers[q.id]||'';inp.addEventListener('input',()=>{answers[q.id]=inp.value;renderNav();queueAutosave()});box.appendChild(inp);return;}
  const fullImage=(q.opts||[]).every(o=>!o.text);box.className='options'+(fullImage?' letters':'');(q.opts||[]).forEach((o,i)=>{const key=String(o.key),btn=document.createElement('button');btn.type='button';btn.className='option'+([].concat(answers[q.id]||[]).includes(key)?' selected':'');const label=fullImage?key:(String.fromCharCode(65+i)+'. '+(o.text||''));btn.textContent=label;btn.onclick=()=>selectOption(q,key);box.appendChild(btn)});}
-function selectOption(q,key){if(Number(q.pilih)>1){let v=[].concat(answers[q.id]||[]);v=v.includes(key)?v.filter(x=>x!==key):(v.length<Number(q.pilih)?v.concat(key):v.slice(1).concat(key));answers[q.id]=v;}else answers[q.id]=key;renderQuestion();queueAutosave()}
-function queueAutosave(){pendingSave=true;saveAnswers().catch(e=>{$('notice').textContent='Koneksi terganggu. Jawaban terakhir belum terkonfirmasi tersimpan.';$('notice').classList.remove('hidden')})}
+function selectOption(q,key){
+ if(Number(q.pilih)>1){let v=[].concat(answers[q.id]||[]);v=v.includes(key)?v.filter(x=>x!==key):(v.length<Number(q.pilih)?v.concat(key):v.slice(1).concat(key));answers[q.id]=v;}else answers[q.id]=key;
+ // Perbarui status pilihan tanpa membangun ulang soal/gambar yang sedang tampil.
+ $('options').querySelectorAll('.option').forEach((btn,index)=>{
+  const optionKey=String((q.opts||[])[index]?.key);
+  btn.classList.toggle('selected',[].concat(answers[q.id]||[]).includes(optionKey));
+ });
+ renderNav();queueAutosave();
+}
+function queueAutosave(){
+ pendingSave=true;
+ clearTimeout(autosaveDebounce);
+ // Jangan kirim request setiap klik. Simpan setelah peserta berhenti memilih sejenak.
+ autosaveDebounce=setTimeout(()=>{saveAnswers().catch(showAutosaveError)},AUTOSAVE_DEBOUNCE_MS);
+}
+function showAutosaveError(){
+ $('notice').textContent='Koneksi terganggu. Jawaban tersimpan sementara di halaman ini, tetapi belum terkonfirmasi di server.';
+ $('notice').classList.remove('hidden');
+}
 async function saveAnswers(){
  if(!token)return;
  // Jika ada autosave yang sedang berjalan, tunggu sampai benar-benar selesai.
@@ -266,14 +285,27 @@ async function saveAnswers(){
  try{return await run;}
  finally{if(autosavePromise===run)autosavePromise=null;}
 }
-function startAutosaveLoop(){clearInterval(autosaveInterval);autosaveInterval=setInterval(()=>{if(pendingSave&&!violationFinalizing)saveAnswers().catch(()=>{})},5000)}
+function startAutosaveLoop(){
+ clearInterval(autosaveInterval);
+ autosaveInterval=setInterval(()=>{
+  if(pendingSave&&!violationFinalizing)saveAnswers().catch(showAutosaveError);
+ },AUTOSAVE_INTERVAL_MS);
+}
+async function flushPendingAnswers(){
+ clearTimeout(autosaveDebounce);
+ // Pastikan request yang sedang berjalan selesai dan snapshot terbaru ikut terkirim.
+ while(autosavePromise||pendingSave){
+  if(autosavePromise)await autosavePromise;
+  else if(pendingSave)await saveAnswers();
+ }
+}
 function startTimer(){clearInterval(timerInterval);updateTimer();timerInterval=setInterval(()=>{remainingSeconds=Math.max(0,remainingSeconds-1);updateTimer();if(remainingSeconds<=0)completeCurrentSubtest(true)},1000)}
 function updateTimer(){const sub=session.subtes[subtestIndex],total=Math.round(Number(sub.menit)*60);$('timer').textContent=formatTime(remainingSeconds);$('timer').classList.toggle('low',remainingSeconds<=30);$('timeBar').style.width=(100*remainingSeconds/total)+'%'}
-async function completeCurrentSubtest(expired=false){if(!active||submitting)return;active=false;clearInterval(timerInterval);try{if(pendingSave)await saveAnswers();const id=Number(session.subtes[subtestIndex].id);const result=await api('completeSubtest',{token,subtestId:id});currentState=result;if(id===5){await submitTest();return;}subtestIndex=id;renderIntro();}catch(e){active=true;startTimer();$('notice').textContent=e.message;$('notice').classList.remove('hidden')}}
+async function completeCurrentSubtest(expired=false){if(!active||submitting)return;active=false;clearInterval(timerInterval);try{await flushPendingAnswers();const id=Number(session.subtes[subtestIndex].id);const result=await api('completeSubtest',{token,subtestId:id});currentState=result;if(id===5){await submitTest();return;}subtestIndex=id;renderIntro();}catch(e){active=true;startTimer();$('notice').textContent=e.message;$('notice').classList.remove('hidden')}}
 function showDoneSuccess(byViolation){$('doneTitle').textContent='Tes selesai';$('doneText').textContent=byViolation?'Tes telah diselesaikan oleh sistem karena batas pelanggaran tercapai. Jawaban yang berhasil tersimpan telah diproses menjadi laporan.':'Terima kasih. Jawaban tes berhasil disimpan dan laporan hasil telah diproses.';$('retryBtn').classList.add('hidden');exitFullscreen()}
-async function submitTest(){if(submitting)return;active=false;clearInterval(timerInterval);clearInterval(autosaveInterval);show('done');$('doneTitle').textContent='Menyimpan hasil tes...';$('doneText').textContent='Mohon jangan tutup halaman ini.';$('retryBtn').classList.add('hidden');try{if(pendingSave)await saveAnswers();if(submitting)return;const r=await api('submit',{token,answers:{},violations});submitting=true;showDoneSuccess(violations>=MAX_VIOLATIONS||r?.terminated===true)}catch(e){submitting=false;$('doneTitle').textContent='Pengiriman belum berhasil';$('doneText').textContent='Periksa koneksi, lalu tekan Kirim Ulang. Jangan tutup halaman.';$('retryBtn').textContent='Kirim Ulang';$('retryBtn').classList.remove('hidden');$('retryBtn').onclick=submitTest}}
+async function submitTest(){if(submitting)return;active=false;clearInterval(timerInterval);clearInterval(autosaveInterval);clearTimeout(autosaveDebounce);show('done');$('doneTitle').textContent='Menyimpan hasil tes...';$('doneText').textContent='Mohon jangan tutup halaman ini.';$('retryBtn').classList.add('hidden');try{await flushPendingAnswers();if(submitting)return;const r=await api('submit',{token,answers:{},violations});submitting=true;showDoneSuccess(violations>=MAX_VIOLATIONS||r?.terminated===true)}catch(e){submitting=false;$('doneTitle').textContent='Pengiriman belum berhasil';$('doneText').textContent='Periksa koneksi, lalu tekan Kirim Ulang. Jangan tutup halaman.';$('retryBtn').textContent='Kirim Ulang';$('retryBtn').classList.remove('hidden');$('retryBtn').onclick=submitTest}}
 function exitFullscreen(){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
-function flagViolation(){if(!active||awayEpisode||submitting||violationFinalizing)return;awayEpisode=true;violations++;$('notice').textContent='Peringatan: pelanggaran '+violations+'/'+MAX_VIOLATIONS+'.';$('notice').classList.remove('hidden');if(violations>=MAX_VIOLATIONS){violationFinalizing=true;active=false;clearInterval(timerInterval);clearInterval(autosaveInterval);show('done');$('doneTitle').textContent='Menyelesaikan tes...';$('doneText').textContent='Menyimpan jawaban terakhir dan menyusun laporan hasil tes. Mohon jangan tutup halaman ini.';$('retryBtn').classList.add('hidden');pendingSave=true;saveAnswers().catch(e=>{submitting=false;$('doneTitle').textContent='Penyelesaian belum berhasil';$('doneText').textContent='Koneksi terganggu. Tekan Kirim Ulang untuk mencoba menyelesaikan tes.';$('retryBtn').textContent='Kirim Ulang';$('retryBtn').classList.remove('hidden');$('retryBtn').onclick=submitTest});}else queueAutosave()}
+function flagViolation(){if(!active||awayEpisode||submitting||violationFinalizing)return;awayEpisode=true;violations++;$('notice').textContent='Peringatan: pelanggaran '+violations+'/'+MAX_VIOLATIONS+'.';$('notice').classList.remove('hidden');if(violations>=MAX_VIOLATIONS){violationFinalizing=true;active=false;clearInterval(timerInterval);clearInterval(autosaveInterval);clearTimeout(autosaveDebounce);show('done');$('doneTitle').textContent='Menyelesaikan tes...';$('doneText').textContent='Menyimpan jawaban terakhir dan menyusun laporan hasil tes. Mohon jangan tutup halaman ini.';$('retryBtn').classList.add('hidden');pendingSave=true;clearTimeout(autosaveDebounce);saveAnswers().catch(e=>{submitting=false;$('doneTitle').textContent='Penyelesaian belum berhasil';$('doneText').textContent='Koneksi terganggu. Tekan Kirim Ulang untuk mencoba menyelesaikan tes.';$('retryBtn').textContent='Kirim Ulang';$('retryBtn').classList.remove('hidden');$('retryBtn').onclick=submitTest});}else queueAutosave()}
 function resetAway(){if(!document.hidden&&document.hasFocus()&&document.fullscreenElement)awayEpisode=false}
 $('token').addEventListener('input',()=>{$('startBtn').disabled=!$('token').value.trim()});$('startBtn').addEventListener('click',startOrResume);$('beginBtn').addEventListener('click',beginSubtest);$('completeBtn').addEventListener('click',()=>completeCurrentSubtest(false));$('retryBtn').addEventListener('click',submitTest);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flagViolation();else resetAway()});document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)flagViolation();else resetAway()});window.addEventListener('blur',flagViolation);window.addEventListener('focus',resetAway);window.addEventListener('beforeunload',()=>{if(pendingSave&&!submitting){/* Autosave periodik adalah mekanisme utama; beforeunload tidak menjamin request selesai. */}});
