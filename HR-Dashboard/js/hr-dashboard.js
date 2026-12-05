@@ -26,7 +26,10 @@ const HR_DASHBOARD_CONFIG = Object.freeze({
 
   DATE_FILTER_MODE: "local-date",
 
-  PAGE_SIZE: 50
+  PAGE_SIZE: 50,
+
+  // Refresh otomatis tanpa mengganggu aktivitas HR.
+  AUTO_REFRESH_INTERVAL_MS: 15000
 
 });
 
@@ -125,7 +128,12 @@ function hrDashboardGetDateKey(value) {
    05. LOAD DASHBOARD DATA
 ========================================================= */
 
-async function hrLoadDashboardData() {
+// Mencegah request manual dan otomatis berjalan bersamaan.
+let HR_DASHBOARD_LOAD_IN_PROGRESS = false;
+let HR_DASHBOARD_AUTO_REFRESH_TIMER = null;
+
+async function hrLoadDashboardData(options = {}) {
+  const silent = options.silent === true;
 
   if (!HR_STATE.isAuthenticated || !HR_STATE.idToken) {
 
@@ -138,15 +146,18 @@ async function hrLoadDashboardData() {
 
   }
 
-  if (HR_STATE.isLoading) {
+  if (HR_DASHBOARD_LOAD_IN_PROGRESS || HR_STATE.isLoading) {
     return;
   }
 
-  hrShowLoading("Mengambil data peserta...");
+  HR_DASHBOARD_LOAD_IN_PROGRESS = true;
 
-  hrSetDashboardMessage(
-    "Menghubungi server dan mengambil data peserta..."
-  );
+  if (!silent) {
+    hrShowLoading("Mengambil data peserta...");
+    hrSetDashboardMessage(
+      "Menghubungi server dan mengambil data peserta..."
+    );
+  }
 
   try {
 
@@ -246,7 +257,11 @@ async function hrLoadDashboardData() {
 
   } finally {
 
-    hrHideLoading();
+    HR_DASHBOARD_LOAD_IN_PROGRESS = false;
+
+    if (!silent) {
+      hrHideLoading();
+    }
 
   }
 
@@ -1723,6 +1738,63 @@ function hrResetDashboardFilters() {
 
 
 /* =========================================================
+   16A. AUTOMATIC DASHBOARD REFRESH
+========================================================= */
+
+/**
+ * Memuat ulang data secara berkala agar hasil peserta yang baru
+ * menyelesaikan tes muncul tanpa HR menekan tombol Refresh.
+ *
+ * Polling hanya berjalan ketika halaman terlihat dan HR sudah login.
+ * Refresh otomatis tidak menampilkan overlay loading.
+ */
+function hrDashboardHasOpenDetails() {
+  const tbody = $("participantTableBody");
+  if (!tbody) return false;
+
+  // Jangan mengganti isi tabel ketika HR sedang membaca atau
+  // menyunting detail jawaban peserta.
+  return Boolean(
+    tbody.querySelector('tr[data-detail-index]:not([hidden])')
+  );
+}
+
+function hrStartDashboardAutoRefresh() {
+  if (HR_DASHBOARD_AUTO_REFRESH_TIMER) {
+    clearInterval(HR_DASHBOARD_AUTO_REFRESH_TIMER);
+  }
+
+  HR_DASHBOARD_AUTO_REFRESH_TIMER = setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    if (!HR_STATE.isAuthenticated || !HR_STATE.idToken) return;
+    if (hrDashboardHasOpenDetails()) return;
+
+    hrLoadDashboardData({ silent: true });
+  }, HR_DASHBOARD_CONFIG.AUTO_REFRESH_INTERVAL_MS);
+}
+
+/**
+ * Saat HR kembali ke tab dashboard, ambil data terbaru jika
+ * data terakhir sudah lebih lama dari interval polling.
+ */
+function hrHandleDashboardVisibility() {
+  if (document.visibilityState !== "visible") return;
+  if (!HR_STATE.isAuthenticated || !HR_STATE.idToken) return;
+  if (hrDashboardHasOpenDetails()) return;
+
+  const lastUpdate = HR_STATE.lastDataUpdate instanceof Date
+    ? HR_STATE.lastDataUpdate.getTime()
+    : 0;
+
+  const age = Date.now() - lastUpdate;
+
+  if (age >= HR_DASHBOARD_CONFIG.AUTO_REFRESH_INTERVAL_MS) {
+    hrLoadDashboardData({ silent: true });
+  }
+}
+
+
+/* =========================================================
    17. EVENT LISTENERS
 ========================================================= */
 
@@ -1868,8 +1940,17 @@ function hrDashboardModuleCheck() {
 }
 document.addEventListener("DOMContentLoaded", () => {
   hrBindDashboardEvents();
+  hrStartDashboardAutoRefresh();
 
-  console.info("HR Dashboard events initialized.");
+  document.addEventListener(
+    "visibilitychange",
+    hrHandleDashboardVisibility
+  );
+
+  console.info(
+    "HR Dashboard events initialized. Auto-refresh: " +
+    HR_DASHBOARD_CONFIG.AUTO_REFRESH_INTERVAL_MS + " ms."
+  );
 });
 
 /* =========================================================
