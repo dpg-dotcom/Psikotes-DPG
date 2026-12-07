@@ -1723,3 +1723,14 @@ html[data-hr-mode="KRT"] .participant-table tr:hover {
 .summary-card-label { text-align:left; }
 .summary-card > strong { display:block; width:100%; text-align:center; font-size:34px; margin-top:14px; }
 .summary-card-progress .summary-progress-meta, .summary-card-progress .summary-progress-track { display:none !important; }
+
+
+/* Penyesuaian ringkasan dan daftar sesi tanpa kalender */
+.summary-card-label { justify-content: flex-start; text-align: left; }
+.summary-card-label > span:first-child { text-align: left; }
+.summary-card > strong { display:block; width:100%; text-align:center; font-size:34px; margin-top:14px; }
+.schedule-layout { display:block !important; }
+.schedule-list-card { width:100%; min-width:0; }
+.schedule-main-column { width:100%; min-width:0; }
+.schedule-dashboard-layout { grid-template-columns:minmax(0,1fr) minmax(280px,340px); }
+@media(max-width:900px){.schedule-dashboard-layout{grid-template-columns:1fr;}}
