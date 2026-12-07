@@ -5,6 +5,20 @@ const HR_SCHEDULE_STATE={items:[],participants:[],selectedDate:null,selectedSche
 function hrScheduleCanRead(){return HR_STATE.isAuthenticated&&hrHasPermission("schedule.read")&&HR_STATE.idToken;}
 function hrScheduleCanWrite(){return HR_STATE.isAuthenticated&&hrIsAdmin()&&hrHasPermission("schedule.write")&&HR_STATE.idToken;}
 function hrScheduleDateKey(v){const s=String(v||"");if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const d=new Date(v);return Number.isNaN(d.getTime())?"":`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+function hrScheduleSessionName(item){
+  const explicit=String(item?.namaSesi||item?.sessionName||item?.sessionLabel||"").trim();
+  if(explicit)return explicit;
+  const ordered=[...HR_SCHEDULE_STATE.items].sort((a,b)=>{
+    const da=hrScheduleDateKey(a.tanggalTes),db=hrScheduleDateKey(b.tanggalTes);
+    return da.localeCompare(db)||String(a.scheduleId||"").localeCompare(String(b.scheduleId||""));
+  });
+  const index=ordered.findIndex(x=>String(x.scheduleId)===String(item?.scheduleId));
+  return `Sesi ${index>=0?index+1:HR_SCHEDULE_STATE.items.length+1}`;
+}
+function hrScheduleStatusLabel(status){
+  const value=String(status||"").trim();
+  return /^(final|finalized|selesai)$/i.test(value)?"Sesi Selesai":(value||"Draft");
+}
 function hrScheduleNotify(msg){const el=$("scheduleMessage");if(el)el.textContent=msg||"";}
 async function hrScheduleLoad(){if(!hrScheduleCanRead())return;try{const [s,p]=await Promise.all([hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULES,{idToken:HR_STATE.idToken}),hrApiRequest(HR_CONFIG.ACTIONS.PARTICIPANTS,{idToken:HR_STATE.idToken})]);if(!s.ok)throw new Error(s.msg||s.error||"Gagal memuat jadwal.");if(!p.ok)throw new Error(p.msg||p.error||"Gagal memuat peserta.");HR_SCHEDULE_STATE.items=Array.isArray(s.data)?s.data:[];HR_SCHEDULE_STATE.participants=Array.isArray(p.data)?p.data:[];hrScheduleRender();}catch(e){hrScheduleNotify(e.message);}}
 
@@ -122,10 +136,10 @@ function hrScheduleRenderList(){
     const active=String(x.scheduleId)===String(HR_SCHEDULE_STATE.selectedScheduleId);
     return `<article class="schedule-item-row ${active?"is-active":""}">
       <button type="button" class="schedule-item-select" data-schedule-id="${hrEscape(x.scheduleId)}" aria-pressed="${active}">
-        <span><b>${hrEscape(x.namaSesi || x.sessionName || x.sessionLabel || `Sesi ${HR_SCHEDULE_STATE.items.indexOf(x)+1}`)}</b><small>${hrEscape(x.totalPeserta||0)} peserta</small></span>
-        <span class="schedule-status">${hrEscape(x.status||"Draft")}</span>
+        <span><b>${hrEscape(hrScheduleSessionName(x))}</b><small>${hrEscape(x.totalPeserta||0)} peserta · ${hrEscape(x.tanggalTes||"")}</small></span>
+        <span class="schedule-status">${hrEscape(hrScheduleStatusLabel(x.status))}</span>
       </button>
-      <button type="button" class="schedule-item-view" data-view-schedule="${hrEscape(x.scheduleId)}" aria-label="Lihat detail ${hrEscape(x.namaSesi || x.sessionName || `Sesi ${HR_SCHEDULE_STATE.items.indexOf(x)+1}`)}" title="Lihat detail jadwal">
+      <button type="button" class="schedule-item-view" data-view-schedule="${hrEscape(x.scheduleId)}" aria-label="Lihat detail ${hrEscape(hrScheduleSessionName(x))}" title="Lihat detail jadwal">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>Lihat</span>
       </button>
     </article>`;
@@ -141,9 +155,7 @@ async function hrScheduleOpenDetail(id){
     if(!host)return;
     hrScheduleEnsureManageTableStyles();
     const p=Array.isArray(r.participants)?r.participants:[];
-    const sessionStatus=String(r.schedule?.status||"Draft");
-    const canWrite=hrScheduleCanWrite() && ["Draft","Berlangsung"].includes(sessionStatus);
-    const canAddExternal=hrScheduleCanWrite() && sessionStatus === "Berlangsung";
+    const canWrite=hrScheduleCanWrite() && String(r.schedule?.status||"") === "Draft";
     const currentIds=new Set(p.map(x=>String(x.employeeId)));
     host.hidden=false;
     document.body.classList.add("schedule-detail-open");
@@ -152,10 +164,10 @@ async function hrScheduleOpenDetail(id){
         <div class="schedule-detail-head">
           <div>
             <b id="scheduleDetailTitle">Detail Jadwal</b>
-            <div><small>${hrEscape(r.schedule?.namaSesi||r.schedule?.sessionName||"Sesi")} · ${p.length} peserta</small></div>
+            <div><small>${hrEscape(hrScheduleSessionName(HR_SCHEDULE_STATE.items.find(x=>String(x.scheduleId)===String(id))||r.schedule||{}))} · ${p.length} peserta</small></div>
           </div>
           <div class="schedule-detail-head-actions">
-            <span class="schedule-status">${hrEscape(r.schedule?.status||"Draft")}</span>
+            <span class="schedule-status">${hrEscape(hrScheduleStatusLabel(r.schedule?.status))}</span>
             ${canWrite?'<button type="button" class="btn btn-secondary" id="btnDetailGetTokens">Dapatkan Token</button>':""}
             <button type="button" class="btn btn-close" data-close-schedule-detail aria-label="Tutup detail jadwal">×</button>
           </div>
@@ -164,10 +176,9 @@ async function hrScheduleOpenDetail(id){
           <div class="schedule-inline-add-field">
             <input id="scheduleInlineParticipantSearch" type="search" autocomplete="off" spellcheck="false" placeholder="Ketik nama peserta..." aria-label="Ketik nama peserta">
             <div id="scheduleInlineParticipantResults" class="schedule-search-results" role="listbox" hidden></div>
-            <small>Cari peserta yang sudah terdaftar di database master.</small>
+            <small>Tambah peserta dari luar jadwal ini.</small>
           </div>
           <button type="button" class="btn btn-primary" id="btnScheduleInlineAdd" disabled>Tambahkan</button>
-          ${canAddExternal?'<button type="button" class="btn btn-secondary" id="btnScheduleAddExternal">Peserta Baru</button>':""}
         </div>`:""}
         <div class="table-container">
           <table>
@@ -182,27 +193,6 @@ async function hrScheduleOpenDetail(id){
     
 const detailTokenButton=$("btnDetailGetTokens");
     if(detailTokenButton)detailTokenButton.addEventListener("click",()=>hrScheduleOpenAddNewParticipant());
-    const addExternalButton=$("btnScheduleAddExternal");
-    if(addExternalButton) addExternalButton.addEventListener("click", async()=>{
-      const nama=window.prompt("Masukkan nama lengkap peserta baru:");
-      if(nama===null)return;
-      const cleanName=String(nama).trim();
-      if(!cleanName){hrScheduleNotify("Nama peserta wajib diisi.");return;}
-      const employeeId=window.prompt("Employee ID (kosongkan jika belum tersedia):")||"";
-      addExternalButton.disabled=true;
-      try{
-        const result=await hrApiRequest("hrAddExternalParticipantToActiveSchedule",{
-          idToken:HR_STATE.idToken,
-          scheduleId:id,
-          nama:cleanName,
-          employeeId:String(employeeId).trim()
-        });
-        if(!result||!result.ok)throw new Error(result?.msg||result?.error||"Gagal menambahkan peserta baru.");
-        await hrScheduleLoad();
-        await hrScheduleOpenDetail(id);
-        hrScheduleNotify(`Peserta ${result.nama||cleanName} berhasil didaftarkan. ID: ${result.employeeId||"dibuat otomatis"}. Lanjutkan melalui Dapatkan Token.`);
-      }catch(error){hrScheduleNotify(error.message||"Gagal menambahkan peserta baru.");addExternalButton.disabled=false;}
-    });
 
     if (canWrite) {
   let selectedEmployeeId = "";
@@ -383,7 +373,7 @@ function hrScheduleCloseDetail(){
 
 function hrScheduleNextSessionName(){
   const numbers=HR_SCHEDULE_STATE.items.map(item=>{
-    const name=String(item.namaSesi||item.sessionName||item.sessionLabel||"");
+    const name=hrScheduleSessionName(item);
     const match=name.match(/^sesi\s+(\d+)$/i);
     return match?Number(match[1]):0;
   });
@@ -669,7 +659,7 @@ async function hrScheduleOpenAddNewParticipant(){
   if(!hrScheduleCanWrite())return;
   const schedule=HR_SCHEDULE_STATE.currentSchedule?.schedule;
   if(!HR_SCHEDULE_STATE.selectedScheduleId){hrScheduleNotify("Pilih jadwal terlebih dahulu.");return;}
-  if(!["Draft","Berlangsung"].includes(String(schedule?.status||""))){hrScheduleNotify("Token hanya dapat diterbitkan pada sesi Draft atau Berlangsung.");return;}
+  if(String(schedule?.status||"")!=="Draft"){hrScheduleNotify("Token hanya dapat disiapkan dari jadwal berstatus Draft.");return;}
   const ui=hrScheduleEnsureTokenFlow();
   const preview=ui.preview;const screen=ui.screen;
   const list=$("scheduleTokenPreviewList");const message=$("scheduleTokenPreviewMessage");
