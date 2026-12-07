@@ -37,7 +37,7 @@ function hrScheduleFormatDate(value){
   return d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
 }
 function hrScheduleNotify(msg){const el=$("scheduleMessage");if(el)el.textContent=msg||"";}
-async function hrScheduleLoad(){if(!hrScheduleCanRead())return;try{const [s,p]=await Promise.all([hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULES,{idToken:HR_STATE.idToken}),hrApiRequest(HR_CONFIG.ACTIONS.PARTICIPANTS,{idToken:HR_STATE.idToken})]);if(!s.ok)throw new Error(s.msg||s.error||"Gagal memuat jadwal.");if(!p.ok)throw new Error(p.msg||p.error||"Gagal memuat peserta.");HR_SCHEDULE_STATE.items=Array.isArray(s.data)?s.data:[];HR_SCHEDULE_STATE.participants=Array.isArray(p.data)?p.data:[];const dated=HR_SCHEDULE_STATE.items.map(x=>hrScheduleDateKey(x.tanggalTes)).filter(Boolean).sort();if(dated.length){const latest=new Date(`${dated[dated.length-1]}T12:00:00`);HR_SCHEDULE_STATE.month=new Date(latest.getFullYear(),latest.getMonth(),1);}hrScheduleRender();}catch(e){hrScheduleNotify(e.message);}}
+async function hrScheduleLoad(){if(!hrScheduleCanRead())return;try{const [s,p]=await Promise.all([hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULES,{idToken:HR_STATE.idToken}),hrApiRequest(HR_CONFIG.ACTIONS.PARTICIPANTS,{idToken:HR_STATE.idToken})]);if(!s.ok)throw new Error(s.msg||s.error||"Gagal memuat jadwal.");if(!p.ok)throw new Error(p.msg||p.error||"Gagal memuat peserta.");HR_SCHEDULE_STATE.items=Array.isArray(s.data)?s.data:[];HR_SCHEDULE_STATE.participants=Array.isArray(p.data)?p.data:[];hrScheduleRender();}catch(e){hrScheduleNotify(e.message);}}
 
 function hrScheduleRender() {
   hrScheduleRenderCalendar();
@@ -56,18 +56,12 @@ function hrScheduleRender() {
   if (manageButton) {
     manageButton.hidden = !canWrite;
     manageButton.style.display = canWrite ? "" : "none";
-    const title = manageButton.querySelector("strong");
-    const desc = manageButton.querySelector("small");
-    if (title) title.textContent = "Tambah Peserta";
-    if (desc) desc.textContent = "Tambahkan peserta master ke jadwal yang dipilih.";
+    // Label dan deskripsi ditetapkan di HTML agar tidak berubah setelah loading.
     manageButton.disabled = !canWrite;
   }
   const tokenButton = $("btnAddScheduleParticipant");
   if (tokenButton) {
-    const title = tokenButton.querySelector("strong");
-    const desc = tokenButton.querySelector("small");
-    if (title) title.textContent = "Dapatkan Token";
-    if (desc) desc.textContent = "Terbitkan token untuk peserta dalam sesi.";
+    // Label dan deskripsi ditetapkan di HTML agar konsisten selama loading.
     tokenButton.disabled = !canWrite;
     tokenButton.style.opacity = canWrite ? "1" : ".55";
   }
