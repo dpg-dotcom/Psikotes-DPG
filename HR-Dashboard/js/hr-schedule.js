@@ -104,18 +104,11 @@ async function hrScheduleOpenDetail(id){
     if(!host)return;
     const p=Array.isArray(r.participants)?r.participants:[];
     const canWrite=hrScheduleCanWrite() && String(r.schedule?.status||"") === "Draft";
-    host.innerHTML=`<section class="schedule-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="scheduleDetailTitle"><div class="schedule-detail-head"><div><b id="scheduleDetailTitle">Detail Jadwal</b><div><small>${hrEscape(r.schedule?.tanggalTes||"")} · ${p.length} peserta</small></div></div><div class="schedule-detail-head-actions"><span class="schedule-status">${hrEscape(r.schedule?.status||"Draft")}</span><button type="button" class="btn btn-close" data-close-schedule-detail aria-label="Tutup detail jadwal">×</button></div></div><div class="table-container"><table><thead><tr><th>No.</th><th>Employee ID</th><th>Nama Peserta</th>${canWrite?"<th>Aksi</th>":""}</tr></thead><tbody>${p.length?p.map((x,i)=>`<tr><td>${i+1}</td><td>${hrEscape(x.employeeId)}</td><td>${hrEscape(x.nama)}</td>${canWrite?`<td><button type="button" class="btn btn-outline" data-remove-schedule-detail="${hrEscape(x.detailId)}">Hapus</button></td>`:""}</tr>`).join(""):`<tr><td colspan="${canWrite?4:3}" class="empty-state">Belum ada peserta.</td></tr>`}</tbody></table></div></section>`;
     host.hidden=false;
-    document.body.classList.add("schedule-detail-open");
+    host.innerHTML=`<div class="schedule-detail-head"><div><b>Detail Jadwal</b><div><small>${hrEscape(r.schedule?.tanggalTes||"")} · ${p.length} peserta</small></div></div><span class="schedule-status">${hrEscape(r.schedule?.status||"Draft")}</span></div><div class="table-container"><table><thead><tr><th>No.</th><th>Employee ID</th><th>Nama Peserta</th>${canWrite?"<th>Aksi</th>":""}</tr></thead><tbody>${p.length?p.map((x,i)=>`<tr><td>${i+1}</td><td>${hrEscape(x.employeeId)}</td><td>${hrEscape(x.nama)}</td>${canWrite?`<td><button type="button" class="btn btn-outline" data-remove-schedule-detail="${hrEscape(x.detailId)}">Hapus</button></td>`:""}</tr>`).join(""):`<tr><td colspan="${canWrite?4:3}" class="empty-state">Belum ada peserta.</td></tr>`}</tbody></table></div>`;
     hrScheduleRenderList();
   }catch(e){hrScheduleNotify(e.message);}
 }
-function hrScheduleCloseDetail(){
-  const host=$("scheduleDetail");
-  if(host)host.hidden=true;
-  document.body.classList.remove("schedule-detail-open");
-}
-
 function hrScheduleOpenModal(){if(!hrScheduleCanWrite())return;HR_SCHEDULE_STATE.selectedIds.clear();const modal=$("scheduleCreateModal");if(!modal)return;const date=$("scheduleDateInput");if(date)date.value=HR_SCHEDULE_STATE.selectedDate||hrScheduleDateKey(new Date());const search=$("scheduleParticipantSearch");if(search)search.value="";hrScheduleRenderParticipantChoices();hrScheduleUpdateSelectedCount();modal.hidden=false;}
 function hrScheduleCloseModal(){const modal=$("scheduleCreateModal");if(modal)modal.hidden=true;}
 function hrScheduleRenderParticipantChoices(){const host=$("scheduleParticipantChoices");if(!host)return;const q=String($("scheduleParticipantSearch")?.value||"").toLowerCase();const rows=HR_SCHEDULE_STATE.participants.filter(p=>`${p.employeeId} ${p.nama}`.toLowerCase().includes(q));host.innerHTML=rows.length?rows.map(p=>`<label class="schedule-participant-option"><input type="checkbox" value="${hrEscape(p.employeeId)}" ${HR_SCHEDULE_STATE.selectedIds.has(p.employeeId)?"checked":""}><span>${hrEscape(p.nama)}<small>${hrEscape(p.employeeId)}</small></span></label>`).join(""):'<div class="empty-state">Peserta tidak ditemukan.</div>';}
@@ -154,28 +147,83 @@ function hrScheduleOpenManageParticipants(){
     const current=HR_SCHEDULE_STATE.currentSchedule.participants||[];
     const currentIds=new Set(current.map(x=>String(x.employeeId)));
     const available=HR_SCHEDULE_STATE.participants.filter(x=>!currentIds.has(String(x.employeeId)));
+    let selectedEmployeeId = "";
+    const normalizeName = value => String(value || "").toLocaleLowerCase("id-ID").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
     $("scheduleActionBody").innerHTML=`
-      <label for="scheduleAddExistingSelect">Tambahkan peserta dari master</label>
-      <div class="schedule-modal-actions" style="margin:8px 0 18px">
-        <select id="scheduleAddExistingSelect" style="flex:1;min-width:0"><option value="">Pilih peserta...</option>${available.map(x=>`<option value="${hrEscape(x.employeeId)}">${hrEscape(x.nama)} (${hrEscape(x.employeeId)})</option>`).join("")}</select>
-        <button type="button" class="btn btn-primary" id="btnAttachExistingParticipant" ${available.length?"":"disabled"}>Tambahkan</button>
+      <label for="scheduleAddExistingSearch">Tambahkan peserta dari master</label>
+      <div class="schedule-picker-row">
+        <div class="schedule-search-wrap">
+          <input id="scheduleAddExistingSearch" type="search" autocomplete="off" spellcheck="false" placeholder="Ketik nama peserta..." aria-label="Cari nama peserta" aria-controls="scheduleAddExistingResults" aria-expanded="false">
+          <div id="scheduleAddExistingResults" class="schedule-search-results" role="listbox" hidden></div>
+          <div id="scheduleAddExistingSelected" class="schedule-selected-hint">Ketik nama untuk mencari peserta.</div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnAttachExistingParticipant" disabled>Tambahkan</button>
       </div>
       <h4>Peserta terdaftar (${current.length})</h4>
       <div class="table-container"><table><thead><tr><th>No.</th><th>Employee ID</th><th>Nama</th><th>Aksi</th></tr></thead><tbody>${current.length?current.map((x,i)=>`<tr><td>${i+1}</td><td>${hrEscape(x.employeeId)}</td><td>${hrEscape(x.nama)}</td><td><button type="button" class="btn btn-outline" data-remove-schedule-detail="${hrEscape(x.detailId)}">Hapus</button></td></tr>`).join(""):'<tr><td colspan="4" class="empty-state">Belum ada peserta.</td></tr>'}</tbody></table></div>
       <p class="data-message" id="scheduleActionMessage" role="status"></p>`;
     modal.hidden=false;
-    $("btnAttachExistingParticipant").addEventListener("click",async()=>{
-      const employeeId=$("scheduleAddExistingSelect").value;
-      if(!employeeId){$("scheduleActionMessage").textContent="Pilih peserta terlebih dahulu.";return;}
-      const btn=$("btnAttachExistingParticipant");btn.disabled=true;
+
+    const searchInput = $("scheduleAddExistingSearch");
+    const resultsHost = $("scheduleAddExistingResults");
+    const selectedHint = $("scheduleAddExistingSelected");
+    const addButton = $("btnAttachExistingParticipant");
+
+    const renderSearchResults = () => {
+      const query = normalizeName(searchInput.value.trim());
+      selectedEmployeeId = "";
+      addButton.disabled = true;
+      selectedHint.textContent = query ? "Pilih salah satu nama dari hasil pencarian." : "Ketik nama untuk mencari peserta.";
+      if (!query) {
+        resultsHost.hidden = true;
+        resultsHost.innerHTML = "";
+        searchInput.setAttribute("aria-expanded", "false");
+        return;
+      }
+      const matches = available.filter(person => normalizeName(person.nama).includes(query));
+      resultsHost.innerHTML = matches.length
+        ? matches.map(person => `<button type="button" class="schedule-search-option" role="option" data-select-employee="${hrEscape(person.employeeId)}"><span class="schedule-search-name">${hrEscape(person.nama)}</span><small>${hrEscape(person.employeeId)}</small></button>`).join("")
+        : '<div class="schedule-search-empty">Nama peserta tidak ditemukan.</div>';
+      resultsHost.hidden = false;
+      searchInput.setAttribute("aria-expanded", "true");
+    };
+
+    searchInput.addEventListener("input", renderSearchResults);
+    resultsHost.addEventListener("click", event => {
+      const option = event.target.closest("[data-select-employee]");
+      if (!option) return;
+      selectedEmployeeId = option.dataset.selectEmployee;
+      const person = available.find(x => String(x.employeeId) === selectedEmployeeId);
+      if (!person) return;
+      searchInput.value = person.nama;
+      resultsHost.hidden = true;
+      searchInput.setAttribute("aria-expanded", "false");
+      selectedHint.textContent = `Dipilih: ${person.nama} · ${person.employeeId}`;
+      addButton.disabled = false;
+    });
+    searchInput.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        resultsHost.hidden = true;
+        searchInput.setAttribute("aria-expanded", "false");
+      }
+      if (event.key === "Enter" && !resultsHost.hidden) {
+        const firstOption = resultsHost.querySelector("[data-select-employee]");
+        if (firstOption) { event.preventDefault(); firstOption.click(); }
+      }
+    });
+
+    addButton.addEventListener("click",async()=>{
+      const employeeId = selectedEmployeeId;
+      if(!employeeId){$("scheduleActionMessage").textContent="Cari lalu pilih nama peserta terlebih dahulu.";return;}
+      addButton.disabled=true;
       try{
         const res=await hrApiRequest("hrAddScheduleParticipant",{idToken:HR_STATE.idToken,scheduleId:HR_SCHEDULE_STATE.selectedScheduleId,employeeId});
         if(!res.ok)throw new Error(res.msg||res.error||"Gagal menambahkan peserta.");
         await hrScheduleOpenDetail(HR_SCHEDULE_STATE.selectedScheduleId);
         hrScheduleOpenManageParticipants();
         hrScheduleNotify("Peserta berhasil ditambahkan ke jadwal.");
-      }catch(e){$("scheduleActionMessage").textContent=e.message;}
-      finally{btn.disabled=false;}
+      }catch(e){$("scheduleActionMessage").textContent=e.message;addButton.disabled=false;}
     });
   }catch(e){hrScheduleNotify(e.message);}
 }
@@ -230,5 +278,5 @@ async function hrScheduleRemoveParticipant(detailId){
   }catch(e){hrScheduleNotify(e.message);}
 }
 
-function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);on("btnManageScheduleParticipants","click",hrScheduleOpenManageParticipants);on("btnAddScheduleParticipant","click",hrScheduleOpenAddNewParticipant);on("scheduleDetail","click",e=>{if(e.target===$("scheduleDetail")||e.target.closest("[data-close-schedule-detail]")){hrScheduleCloseDetail();return;}const b=e.target.closest("[data-remove-schedule-detail]");if(b)hrScheduleRemoveParticipant(b.dataset.removeScheduleDetail);});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("scheduleDetail")?.hidden)hrScheduleCloseDetail();});on("btnOpenCreateSchedule","click",hrScheduleOpenModal);on("btnSchedulePrev","click",()=>{HR_SCHEDULE_STATE.month.setMonth(HR_SCHEDULE_STATE.month.getMonth()-1);hrScheduleRenderCalendar();});on("btnScheduleNext","click",()=>{HR_SCHEDULE_STATE.month.setMonth(HR_SCHEDULE_STATE.month.getMonth()+1);hrScheduleRenderCalendar();});on("scheduleCalendarDays","click",e=>{const b=e.target.closest("[data-schedule-date]");if(!b)return;HR_SCHEDULE_STATE.selectedDate=b.dataset.scheduleDate;HR_SCHEDULE_STATE.selectedScheduleId=null;hrScheduleCloseDetail();hrScheduleRender();});on("scheduleList","click",e=>{const b=e.target.closest("[data-schedule-id]");if(b)hrScheduleOpenDetail(b.dataset.scheduleId);});on("scheduleParticipantSearch","input",hrScheduleRenderParticipantChoices);on("scheduleParticipantChoices","change",e=>{const t=e.target;if(t.type!=="checkbox")return;t.checked?HR_SCHEDULE_STATE.selectedIds.add(t.value):HR_SCHEDULE_STATE.selectedIds.delete(t.value);hrScheduleUpdateSelectedCount();});on("btnSubmitSchedule","click",()=>hrScheduleCreate().catch(e=>hrScheduleNotify(e.message)));$("scheduleCreateModal")?.addEventListener("click",e=>{if(e.target.matches("[data-close-schedule-modal]"))hrScheduleCloseModal();});}
+function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);on("btnManageScheduleParticipants","click",hrScheduleOpenManageParticipants);on("btnAddScheduleParticipant","click",hrScheduleOpenAddNewParticipant);on("scheduleDetail","click",e=>{const b=e.target.closest("[data-remove-schedule-detail]");if(b)hrScheduleRemoveParticipant(b.dataset.removeScheduleDetail);});on("btnOpenCreateSchedule","click",hrScheduleOpenModal);on("btnSchedulePrev","click",()=>{HR_SCHEDULE_STATE.month.setMonth(HR_SCHEDULE_STATE.month.getMonth()-1);hrScheduleRenderCalendar();});on("btnScheduleNext","click",()=>{HR_SCHEDULE_STATE.month.setMonth(HR_SCHEDULE_STATE.month.getMonth()+1);hrScheduleRenderCalendar();});on("scheduleCalendarDays","click",e=>{const b=e.target.closest("[data-schedule-date]");if(!b)return;HR_SCHEDULE_STATE.selectedDate=b.dataset.scheduleDate;HR_SCHEDULE_STATE.selectedScheduleId=null;const d=$("scheduleDetail");if(d)d.hidden=true;hrScheduleRender();});on("scheduleList","click",e=>{const b=e.target.closest("[data-schedule-id]");if(b)hrScheduleOpenDetail(b.dataset.scheduleId);});on("scheduleParticipantSearch","input",hrScheduleRenderParticipantChoices);on("scheduleParticipantChoices","change",e=>{const t=e.target;if(t.type!=="checkbox")return;t.checked?HR_SCHEDULE_STATE.selectedIds.add(t.value):HR_SCHEDULE_STATE.selectedIds.delete(t.value);hrScheduleUpdateSelectedCount();});on("btnSubmitSchedule","click",()=>hrScheduleCreate().catch(e=>hrScheduleNotify(e.message)));$("scheduleCreateModal")?.addEventListener("click",e=>{if(e.target.matches("[data-close-schedule-modal]"))hrScheduleCloseModal();});}
 document.addEventListener("DOMContentLoaded",()=>{hrScheduleBind();window.addEventListener("hr:data-loaded",()=>{hrScheduleLoad();});});
