@@ -181,11 +181,13 @@
 }
 
 .schedule-main-column {
+  /* Lepaskan wrapper agar kalender dan daftar jadwal menjadi item grid langsung */
+  display: contents !important;
   min-width: 0;
 }
 
 .schedule-layout {
-  display: contents;
+  display: contents !important;
 }
 
 .schedule-calendar-card,
@@ -194,6 +196,62 @@
   min-width: 0;
   height: 100%;
   box-sizing: border-box;
+}
+
+/* Detail jadwal tampil sebagai modal overlay, bukan mendorong layout */
+#scheduleDetail[hidden] {
+  display: none !important;
+}
+
+#scheduleDetail:not([hidden]) {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 3000 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 24px !important;
+  box-sizing: border-box !important;
+  overflow-y: auto !important;
+  background: rgba(3, 9, 20, .76) !important;
+  backdrop-filter: blur(5px);
+}
+
+.schedule-detail-dialog {
+  width: min(100%, 1050px) !important;
+  max-height: min(84vh, 850px) !important;
+  overflow: auto !important;
+  margin: auto !important;
+  padding: 22px !important;
+  box-sizing: border-box !important;
+  border: 1px solid rgba(116, 145, 180, .28) !important;
+  border-radius: 16px !important;
+  background: #142238 !important;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .48) !important;
+}
+
+.schedule-detail-head,
+.schedule-detail-head-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+}
+
+.schedule-detail-head {
+  margin-bottom: 18px !important;
+}
+
+.schedule-detail-head-actions {
+  flex-shrink: 0;
+}
+
+.btn-close {
+  width: 38px !important;
+  height: 38px !important;
+  padding: 0 !important;
+  font-size: 25px !important;
+  line-height: 1 !important;
 }
 
 .schedule-tools-panel {
@@ -312,7 +370,7 @@
 
 @media (max-width: 1100px) {
   .schedule-dashboard-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) !important;
   }
 
   .schedule-tools-panel {
@@ -342,86 +400,22 @@
   }
 }
 
-
-
-/* FINAL SCHEDULE LAYOUT: calendar | schedule list | participant tools */
-.schedule-dashboard-layout {
-  display: grid !important;
-  grid-template-columns: minmax(250px, 0.95fr) minmax(300px, 1.15fr) minmax(270px, 0.95fr) !important;
-  align-items: stretch !important;
-  gap: 14px !important;
-}
-
-/* Flatten both wrappers so all three panels become direct grid items. */
-.schedule-main-column,
-.schedule-layout {
-  display: contents !important;
-}
-
-.schedule-calendar-card,
-.schedule-list-card,
-.schedule-tools-panel {
-  min-width: 0 !important;
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-}
-
-/* Detail jadwal floats above the dashboard and never occupies a grid column. */
-#scheduleDetail:not([hidden]) {
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 1200 !important;
-  display: grid !important;
-  place-items: center !important;
-  padding: 24px !important;
-  overflow-y: auto !important;
-  background: rgba(3, 9, 19, .76) !important;
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  box-sizing: border-box;
-}
-
-#scheduleDetail .schedule-detail-dialog {
-  width: min(920px, 100%) !important;
-  max-height: min(82vh, 760px) !important;
-  overflow: auto !important;
-  margin: auto !important;
-  padding: 22px !important;
-  border: 1px solid rgba(116, 145, 180, .28) !important;
-  border-radius: 18px !important;
-  background: #101d30 !important;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, .48) !important;
-}
-
-.schedule-detail-head,
-.schedule-detail-head-actions {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 14px !important;
-}
-
-.schedule-detail-head { margin-bottom: 18px !important; }
-.schedule-detail-head-actions { flex-shrink: 0; }
-
-@media (max-width: 1100px) {
-  .schedule-dashboard-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) !important;
-  }
-  .schedule-tools-panel { grid-column: 1 / -1 !important; }
+body.schedule-detail-open {
+  overflow: hidden !important;
 }
 
 @media (max-width: 680px) {
-  .schedule-dashboard-layout {
-    display: flex !important;
-    flex-direction: column !important;
+  #scheduleDetail:not([hidden]) {
+    padding: 12px !important;
+    align-items: flex-start !important;
   }
-  .schedule-calendar-card,
-  .schedule-list-card,
-  .schedule-tools-panel { width: 100% !important; }
-  #scheduleDetail:not([hidden]) { padding: 12px !important; }
-  #scheduleDetail .schedule-detail-dialog { padding: 15px !important; }
+  .schedule-detail-dialog {
+    max-height: 94vh !important;
+    padding: 16px !important;
+  }
+  .schedule-detail-head {
+    align-items: flex-start !important;
+  }
 }
 
 </style>
