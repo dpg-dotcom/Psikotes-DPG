@@ -331,6 +331,7 @@ async function hrHandleGoogleCredential(response) {
     if (typeof hrLoadDashboardData === "function") {
 
       await hrLoadDashboardData();
+      window.dispatchEvent(new Event("hr:data-loaded"));
 
     } else {
 
