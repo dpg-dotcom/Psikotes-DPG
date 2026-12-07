@@ -644,15 +644,6 @@ body.schedule-detail-open {
         </div>
 
         <div class="page-intro-actions">
-          <div class="participant-mode-switch" role="group" aria-label="Pilih jenis peserta">
-            <span class="mode-switch-label">MODE PESERTA</span>
-            <button type="button" id="btnModePST" class="mode-switch-btn is-active" aria-pressed="true">
-              <span class="mode-dot"></span> PST · Karyawan
-            </button>
-            <button type="button" id="btnModeKRT" class="mode-switch-btn" aria-pressed="false">
-              <span class="mode-dot"></span> KRT · Rekrutmen
-            </button>
-          </div>
           <div class="system-status">
           <span id="connectionIndicator" class="status-indicator"></span>
           <span id="connectionStatus">Menunggu koneksi</span>
@@ -683,28 +674,13 @@ body.schedule-detail-open {
       </span>
     </div>
 
-    <strong id="totalPeserta">0 / 0</strong>
-
-    <div class="summary-progress-meta">
-      <small id="summaryProgressText">0 peserta belum ujian</small>
-      <strong id="summaryProgressPercent">0%</strong>
-    </div>
-
-    <div class="summary-progress-track"
-         role="progressbar"
-         aria-label="Persentase peserta selesai"
-         aria-valuemin="0"
-         aria-valuemax="100"
-         aria-valuenow="0"
-         id="summaryProgressTrack">
-      <span id="summaryProgressBar"></span>
-    </div>
+    <strong id="totalPeserta">0</strong>
   </article>
 
   <!-- JADWAL TES -->
   <article class="summary-card">
     <div class="summary-card-label">
-      <span>Jadwal Tes</span>
+      <span>Sesi Tes</span>
       <span class="summary-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
@@ -716,13 +692,13 @@ body.schedule-detail-open {
       </span>
     </div>
     <strong id="totalJadwal">0</strong>
-    <small>Total jadwal yang dibuat</small>
+    <small>Total sesi yang dibuat</small>
   </article>
 
   <!-- PESERTA SUDAH TES -->
   <article class="summary-card">
     <div class="summary-card-label">
-      <span>Peserta Sudah Tes</span>
+      <span>Memenuhi Kriteria</span>
       <span class="summary-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
@@ -733,13 +709,13 @@ body.schedule-detail-open {
       </span>
     </div>
     <strong id="pesertaSudahTes">0</strong>
-    <small>Telah menyelesaikan tes</small>
+    <small>Low Average ke atas</small>
   </article>
 
   <!-- PESERTA BELUM TES -->
   <article class="summary-card">
     <div class="summary-card-label">
-      <span>Peserta Belum Tes</span>
+      <span>Belum Memenuhi Kriteria</span>
       <span class="summary-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
@@ -750,7 +726,7 @@ body.schedule-detail-open {
       </span>
     </div>
     <strong id="pesertaBelumTes">0</strong>
-    <small>Masih menunggu jadwal / pelaksanaan</small>
+    <small>Di bawah Low Average</small>
   </article>
 
 </section>
@@ -836,7 +812,7 @@ body.schedule-detail-open {
         <div id="scheduleMessage" class="data-message" role="status" aria-live="polite"></div>
       </section>
 
-      <div id="scheduleCreateModal" class="modal" hidden><div class="modal-backdrop" data-close-schedule-modal></div><div class="schedule-modal-container" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle"><div class="schedule-modal-header"><div><h3 id="scheduleModalTitle">Buat Jadwal Tes</h3><p>Pilih tanggal dan peserta dari master peserta.</p></div><button type="button" class="btn btn-close" data-close-schedule-modal aria-label="Tutup">×</button></div><div class="schedule-modal-body"><label for="scheduleDateInput">Tanggal Tes</label><input id="scheduleDateInput" type="date" required><label for="scheduleParticipantSearch">Cari Peserta</label><input id="scheduleParticipantSearch" type="search" placeholder="Cari Employee ID atau nama..."><div id="scheduleParticipantChoices" class="schedule-participant-choices"><div class="empty-state">Memuat master peserta...</div></div><div class="schedule-modal-actions"><span id="scheduleSelectedCount">0 peserta dipilih</span><button type="button" id="btnSubmitSchedule" class="btn btn-primary">Simpan Jadwal</button></div></div></div></div>
+      <div id="scheduleCreateModal" class="modal" hidden><div class="modal-backdrop" data-close-schedule-modal></div><div class="schedule-modal-container" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle"><div class="schedule-modal-header"><div><h3 id="scheduleModalTitle">Buat Jadwal Tes</h3><p>Masukkan nama sesi dan pilih peserta dari master peserta.</p></div><button type="button" class="btn btn-close" data-close-schedule-modal aria-label="Tutup">×</button></div><div class="schedule-modal-body"><label for="scheduleDateInput">Nama Sesi</label><input id="scheduleDateInput" type="text" placeholder="Contoh: Sesi 1" required maxlength="40"><label for="scheduleParticipantSearch">Cari Peserta</label><input id="scheduleParticipantSearch" type="search" placeholder="Cari Employee ID atau nama..."><div id="scheduleParticipantChoices" class="schedule-participant-choices"><div class="empty-state">Memuat master peserta...</div></div><div class="schedule-modal-actions"><span id="scheduleSelectedCount">0 peserta dipilih</span><button type="button" id="btnSubmitSchedule" class="btn btn-primary">Simpan Jadwal</button></div></div></div></div>
 
       <!-- =====================================
            PARTICIPANT DATA
