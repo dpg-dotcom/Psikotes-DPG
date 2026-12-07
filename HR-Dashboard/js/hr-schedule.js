@@ -141,7 +141,9 @@ async function hrScheduleOpenDetail(id){
     if(!host)return;
     hrScheduleEnsureManageTableStyles();
     const p=Array.isArray(r.participants)?r.participants:[];
-    const canWrite=hrScheduleCanWrite() && String(r.schedule?.status||"") === "Draft";
+    const sessionStatus=String(r.schedule?.status||"Draft");
+    const canWrite=hrScheduleCanWrite() && ["Draft","Berlangsung"].includes(sessionStatus);
+    const canAddExternal=hrScheduleCanWrite() && sessionStatus === "Berlangsung";
     const currentIds=new Set(p.map(x=>String(x.employeeId)));
     host.hidden=false;
     document.body.classList.add("schedule-detail-open");
@@ -162,9 +164,10 @@ async function hrScheduleOpenDetail(id){
           <div class="schedule-inline-add-field">
             <input id="scheduleInlineParticipantSearch" type="search" autocomplete="off" spellcheck="false" placeholder="Ketik nama peserta..." aria-label="Ketik nama peserta">
             <div id="scheduleInlineParticipantResults" class="schedule-search-results" role="listbox" hidden></div>
-            <small>Tambah peserta dari luar jadwal ini.</small>
+            <small>Cari peserta yang sudah terdaftar di database master.</small>
           </div>
           <button type="button" class="btn btn-primary" id="btnScheduleInlineAdd" disabled>Tambahkan</button>
+          ${canAddExternal?'<button type="button" class="btn btn-secondary" id="btnScheduleAddExternal">Peserta Baru</button>':""}
         </div>`:""}
         <div class="table-container">
           <table>
@@ -179,6 +182,27 @@ async function hrScheduleOpenDetail(id){
     
 const detailTokenButton=$("btnDetailGetTokens");
     if(detailTokenButton)detailTokenButton.addEventListener("click",()=>hrScheduleOpenAddNewParticipant());
+    const addExternalButton=$("btnScheduleAddExternal");
+    if(addExternalButton) addExternalButton.addEventListener("click", async()=>{
+      const nama=window.prompt("Masukkan nama lengkap peserta baru:");
+      if(nama===null)return;
+      const cleanName=String(nama).trim();
+      if(!cleanName){hrScheduleNotify("Nama peserta wajib diisi.");return;}
+      const employeeId=window.prompt("Employee ID (kosongkan jika belum tersedia):")||"";
+      addExternalButton.disabled=true;
+      try{
+        const result=await hrApiRequest("hrAddExternalParticipantToActiveSchedule",{
+          idToken:HR_STATE.idToken,
+          scheduleId:id,
+          nama:cleanName,
+          employeeId:String(employeeId).trim()
+        });
+        if(!result||!result.ok)throw new Error(result?.msg||result?.error||"Gagal menambahkan peserta baru.");
+        await hrScheduleLoad();
+        await hrScheduleOpenDetail(id);
+        hrScheduleNotify(`Peserta ${result.nama||cleanName} berhasil didaftarkan. ID: ${result.employeeId||"dibuat otomatis"}. Lanjutkan melalui Dapatkan Token.`);
+      }catch(error){hrScheduleNotify(error.message||"Gagal menambahkan peserta baru.");addExternalButton.disabled=false;}
+    });
 
     if (canWrite) {
   let selectedEmployeeId = "";
@@ -645,7 +669,7 @@ async function hrScheduleOpenAddNewParticipant(){
   if(!hrScheduleCanWrite())return;
   const schedule=HR_SCHEDULE_STATE.currentSchedule?.schedule;
   if(!HR_SCHEDULE_STATE.selectedScheduleId){hrScheduleNotify("Pilih jadwal terlebih dahulu.");return;}
-  if(String(schedule?.status||"")!=="Draft"){hrScheduleNotify("Token hanya dapat disiapkan dari jadwal berstatus Draft.");return;}
+  if(!["Draft","Berlangsung"].includes(String(schedule?.status||""))){hrScheduleNotify("Token hanya dapat diterbitkan pada sesi Draft atau Berlangsung.");return;}
   const ui=hrScheduleEnsureTokenFlow();
   const preview=ui.preview;const screen=ui.screen;
   const list=$("scheduleTokenPreviewList");const message=$("scheduleTokenPreviewMessage");
