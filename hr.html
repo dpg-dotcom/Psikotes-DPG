@@ -154,61 +154,63 @@
       <!-- =====================================
            SUMMARY CARDS
       ====================================== -->
-      <section class="summary-grid" aria-label="Ringkasan hasil psikotes">
-
+      <section class="summary-grid" aria-label="Ringkasan psikotes dan jadwal">
         <article class="summary-card">
-
-          <div class="summary-card-label">
-            <span>Total Peserta Selesai</span>
-            <span class="summary-icon">♙</span>
-          </div>
-
+          <div class="summary-card-label"><span>Peserta Selesai</span><span class="summary-icon">♟</span></div>
           <strong id="totalPeserta">0</strong>
-
-          <small>Peserta dengan status selesai</small>
-
+          <small>Peserta dengan hasil tes selesai</small>
         </article>
-
-
         <article class="summary-card">
-
-          <div class="summary-card-label">
-            <span>Rata-rata IQ
-            </span>
-            <span class="summary-icon">◎</span>
-          </div>
-
-          <strong id="rataRataIQ">-</strong>
-
-          <small>Berdasarkan hasil peserta selesai</small>
-
+          <div class="summary-card-label"><span>Jadwal Tes</span><span class="summary-icon">▦</span></div>
+          <strong id="totalJadwal">0</strong>
+          <small>Total jadwal yang dibuat</small>
         </article>
-
-
         <article class="summary-card">
-
-          <div class="summary-card-label">
-            <span>Data Terakhir</span>
-            <span class="summary-icon">◷</span>
-          </div>
-
-          <strong id="dataTerakhir" class="summary-date">-</strong>
-
-          <small>Waktu hasil terakhir tercatat</small>
-
+          <div class="summary-card-label"><span>Peserta Sudah Tes</span><span class="summary-icon">✓</span></div>
+          <strong id="pesertaSudahTes">0</strong>
+          <small>Telah menyelesaikan tes</small>
         </article>
-
+        <article class="summary-card">
+          <div class="summary-card-label"><span>Peserta Belum Tes</span><span class="summary-icon">⌛</span></div>
+          <strong id="pesertaBelumTes">0</strong>
+          <small>Masih menunggu jadwal / pelaksanaan</small>
+        </article>
       </section>
 
-
-
-      <!-- SCHEDULE MANAGEMENT (shared read view for Admin and Viewer) -->
+      <!-- SCHEDULE MANAGEMENT: shared layout for Admin and Viewer -->
       <section id="scheduleSection" class="content-panel schedule-panel">
-        <div class="panel-heading"><div><span class="section-eyebrow">SCHEDULE MANAGEMENT</span><h3>Jadwal Tes</h3><p>Kalender dan daftar jadwal psikotes CFIT 3B.</p></div><div class="panel-actions" id="scheduleAdminActions" hidden><button type="button" id="btnOpenCreateSchedule" class="btn btn-warning">+ Buat Jadwal</button></div></div>
-        <div class="schedule-layout"><div class="schedule-calendar-card"><div class="schedule-calendar-head"><button type="button" class="btn btn-outline" id="btnSchedulePrev" aria-label="Bulan sebelumnya">‹</button><strong id="scheduleMonthLabel">-</strong><button type="button" class="btn btn-outline" id="btnScheduleNext" aria-label="Bulan berikutnya">›</button></div><div class="schedule-calendar-grid schedule-weekdays"><span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span></div><div id="scheduleCalendarDays" class="schedule-calendar-grid"></div></div><div class="schedule-list-card"><div class="schedule-list-heading"><strong id="scheduleSelectedDate">Semua Jadwal</strong><span id="scheduleCount">0 jadwal</span></div><div id="scheduleList" class="schedule-list"><div class="empty-state">Memuat jadwal...</div></div></div></div>
-        <div id="scheduleDetail" class="schedule-detail" hidden></div><div id="scheduleMessage" class="data-message" role="status" aria-live="polite"></div>
+        <div class="panel-heading">
+          <div><span class="section-eyebrow">SCHEDULE MANAGEMENT</span><h3>Daftar Jadwal Tes</h3><p>Kalender penjadwalan dan pengelolaan pelaksanaan psikotes CFIT 3B.</p></div>
+          <div class="panel-actions" id="scheduleAdminActions" hidden><button type="button" id="btnOpenCreateSchedule" class="btn btn-warning">＋ Tambah Jadwal</button></div>
+        </div>
+        <div class="schedule-dashboard-layout">
+          <div class="schedule-main-column">
+            <div class="schedule-layout">
+              <div class="schedule-calendar-card">
+                <div class="schedule-calendar-head"><button type="button" class="btn btn-outline" id="btnSchedulePrev" aria-label="Bulan sebelumnya">‹</button><strong id="scheduleMonthLabel">-</strong><button type="button" class="btn btn-outline" id="btnScheduleNext" aria-label="Bulan berikutnya">›</button></div>
+                <div class="schedule-calendar-grid schedule-weekdays"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div>
+                <div id="scheduleCalendarDays" class="schedule-calendar-grid"></div>
+                <div class="schedule-legend"><span><i class="legend-dot active"></i> Jadwal aktif</span><span><i class="legend-dot upcoming"></i> Jadwal mendatang</span><span><i class="legend-today"></i> Hari ini</span></div>
+              </div>
+              <div class="schedule-list-card">
+                <div class="schedule-list-heading"><strong id="scheduleSelectedDate">Semua Jadwal</strong><span id="scheduleCount">0 jadwal</span></div>
+                <div id="scheduleList" class="schedule-list"><div class="empty-state">Memuat jadwal...</div></div>
+              </div>
+            </div>
+            <div id="scheduleDetail" class="schedule-detail" hidden></div>
+          </div>
+          <aside class="schedule-tools-panel" aria-label="Pengelolaan peserta">
+            <div class="schedule-tools-heading"><span class="schedule-tools-icon">♟</span><div><h4>Pengelolaan Peserta</h4><p>Manajemen peserta untuk jadwal tes.</p></div></div>
+            <div class="schedule-tool-card"><span class="schedule-tool-icon purple">♟+</span><div><strong>Kelola Peserta</strong><small>Atur peserta yang terdaftar pada jadwal tes.</small></div><span class="schedule-tool-arrow">›</span></div>
+            <div class="schedule-tool-card"><span class="schedule-tool-icon teal">＋</span><div><strong>Peserta Pengganti / Baru</strong><small>Tambahkan peserta di luar daftar master.</small></div><span class="schedule-tool-arrow">›</span></div>
+            <p class="schedule-viewer-note" id="scheduleViewerNote" hidden>Mode Viewer: hanya dapat melihat jadwal dan detail peserta.</p>
+          </aside>
+        </div>
+        <div id="scheduleMessage" class="data-message" role="status" aria-live="polite"></div>
       </section>
+
       <div id="scheduleCreateModal" class="modal" hidden><div class="modal-backdrop" data-close-schedule-modal></div><div class="schedule-modal-container" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle"><div class="schedule-modal-header"><div><h3 id="scheduleModalTitle">Buat Jadwal Tes</h3><p>Pilih tanggal dan peserta dari master peserta.</p></div><button type="button" class="btn btn-close" data-close-schedule-modal aria-label="Tutup">×</button></div><div class="schedule-modal-body"><label for="scheduleDateInput">Tanggal Tes</label><input id="scheduleDateInput" type="date" required><label for="scheduleParticipantSearch">Cari Peserta</label><input id="scheduleParticipantSearch" type="search" placeholder="Cari Employee ID atau nama..."><div id="scheduleParticipantChoices" class="schedule-participant-choices"><div class="empty-state">Memuat master peserta...</div></div><div class="schedule-modal-actions"><span id="scheduleSelectedCount">0 peserta dipilih</span><button type="button" id="btnSubmitSchedule" class="btn btn-primary">Simpan Jadwal</button></div></div></div></div>
+
       <!-- =====================================
            PARTICIPANT DATA
       ====================================== -->
