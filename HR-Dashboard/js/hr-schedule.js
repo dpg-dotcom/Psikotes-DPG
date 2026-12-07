@@ -53,15 +53,32 @@ function hrScheduleRender() {
   const totalElement = $("totalPeserta");
   if (totalElement) totalElement.textContent = completed.toLocaleString("id-ID");
 
-  const categoryOf = row => String(
-    row?.["Kategori IQ Final"] ?? row?.kategoriIQFinal ?? row?.kategori ?? ""
-  ).trim().toLowerCase();
+  // HR_STATE.peserta berasal dari API sebagai ARRAY per baris, bukan object.
+  // Karena itu kategori harus dibaca melalui header aktual agar tidak kosong.
+  const categoryIndex = Array.isArray(HR_STATE.headers)
+    ? HR_STATE.headers.indexOf("Kategori IQ Final")
+    : -1;
+
+  const categoryOf = row => {
+    let value = "";
+    if (Array.isArray(row) && categoryIndex >= 0) {
+      value = row[categoryIndex] ?? "";
+    } else if (row && typeof row === "object") {
+      value = row["Kategori IQ Final"] ?? row.kategoriIQFinal ?? row.kategori ?? "";
+    }
+    return String(value).trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+  };
+
+  // Kategori Low Average dan seluruh kategori di atasnya memenuhi kriteria.
+  // Kategori borderline/defective/mentally defective tidak memenuhi.
+  const meetsPattern = /^(low average|average|high average|average superior|superior|very superior|gifted|genius)(\b|\s)/;
+  const belowPattern = /(borderline|defective|mentally|mentally retardation|mentally retarded|below average)/;
+
   const meets = completedRows.filter(row => {
     const category = categoryOf(row);
-    return /low\s*average|average|superior|very\s*superior|gifted|genius/.test(category)
-      && !/below|borderline|defective|mentally/.test(category);
+    return meetsPattern.test(category) && !belowPattern.test(category);
   }).length;
-  const below = Math.max(0, completed - meets);
+  const below = completedRows.filter(row => belowPattern.test(categoryOf(row))).length;
   const completedElement = $("pesertaSudahTes");
   if (completedElement) completedElement.textContent = meets.toLocaleString("id-ID");
   const pendingElement = $("pesertaBelumTes");
