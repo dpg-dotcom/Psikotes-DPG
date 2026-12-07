@@ -216,13 +216,24 @@ function hrScheduleEnsureManageTableStyles(){
   const style=document.createElement("style");
   style.id="scheduleManageTableStyles";
   style.textContent=`
-    .schedule-manage-table{width:100%!important;min-width:560px!important;table-layout:fixed!important;border-collapse:collapse!important}
-    .schedule-manage-table th,.schedule-manage-table td{padding:12px 14px!important;vertical-align:middle!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere}
-    .schedule-manage-table th:nth-child(1),.schedule-manage-table td:nth-child(1){width:7%!important;text-align:center!important}
-    .schedule-manage-table th:nth-child(2),.schedule-manage-table td:nth-child(2){width:23%!important}
-    .schedule-manage-table th:nth-child(3),.schedule-manage-table td:nth-child(3){width:45%!important}
-    .schedule-manage-table th:nth-child(4),.schedule-manage-table td:nth-child(4){width:25%!important;text-align:center!important}
-    .schedule-manage-table td:last-child .btn{min-width:76px}
+    /* Modal Kelola Peserta dibuat lebih lebar agar tabel lega */
+    #scheduleActionModal .schedule-modal-container{width:min(880px,calc(100vw - 40px))!important;max-width:880px!important;min-width:0!important}
+    #scheduleActionModal .schedule-modal-body{width:100%;box-sizing:border-box}
+    .schedule-manage-table-wrap{width:100%!important;max-width:100%!important;overflow-x:auto!important;box-sizing:border-box}
+    .schedule-manage-table{width:100%!important;min-width:650px!important;table-layout:fixed!important;border-collapse:collapse!important}
+    .schedule-manage-table th,.schedule-manage-table td{padding:13px 16px!important;vertical-align:middle!important;text-align:left!important;white-space:normal!important;overflow-wrap:break-word}
+    .schedule-manage-table th:nth-child(1),.schedule-manage-table td:nth-child(1){width:9%!important;text-align:center!important;white-space:nowrap!important}
+    .schedule-manage-table th:nth-child(2),.schedule-manage-table td:nth-child(2){width:23%!important;white-space:nowrap!important}
+    .schedule-manage-table th:nth-child(3),.schedule-manage-table td:nth-child(3){width:48%!important}
+    .schedule-manage-table th:nth-child(4),.schedule-manage-table td:nth-child(4){width:20%!important;text-align:right!important;white-space:nowrap!important}
+    .schedule-manage-table td:last-child .btn{min-width:82px}
+    @media(max-width:700px){#scheduleActionModal .schedule-modal-container{width:calc(100vw - 24px)!important}.schedule-manage-table{min-width:620px!important}}
+    .schedule-confirm-overlay{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;background:rgba(2,8,19,.76);backdrop-filter:blur(5px)}
+    .schedule-confirm-dialog{width:min(430px,100%);box-sizing:border-box;padding:24px;border:1px solid rgba(126,157,196,.3);border-radius:16px;background:#17263d;color:#edf4ff;box-shadow:0 24px 70px rgba(0,0,0,.5)}
+    .schedule-confirm-dialog h4{margin:0 0 9px;font-size:17px;color:#f5f8ff}
+    .schedule-confirm-dialog p{margin:0;color:#aebdd1;font-size:13px;line-height:1.55}
+    .schedule-confirm-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+    .schedule-confirm-actions button{min-width:104px}
     .schedule-create-feedback{width:100%;box-sizing:border-box;margin:12px 0;padding:11px 13px;border-radius:9px;font-size:13px;line-height:1.45}
     .schedule-create-feedback.is-loading{color:#c6d8f2;background:rgba(59,130,246,.12)}
     .schedule-create-feedback.is-success{color:#86efac;background:rgba(34,197,94,.13)}
@@ -364,9 +375,27 @@ function hrScheduleOpenAddNewParticipant(){
   }catch(e){hrScheduleNotify(e.message);}
 }
 
+function hrScheduleConfirmRemoveParticipant(){
+  return new Promise(resolve=>{
+    const overlay=document.createElement("div");
+    overlay.className="schedule-confirm-overlay";
+    overlay.innerHTML=`<section class="schedule-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="scheduleConfirmTitle" aria-describedby="scheduleConfirmText"><h4 id="scheduleConfirmTitle">Hapus peserta dari jadwal?</h4><p id="scheduleConfirmText">Peserta akan dihapus dari jadwal ini. Data master peserta tetap aman dan tidak akan dihapus.</p><div class="schedule-confirm-actions"><button type="button" class="btn btn-outline" data-confirm-remove="no">Batal</button><button type="button" class="btn btn-danger" data-confirm-remove="yes">Ya, Hapus</button></div></section>`;
+    const finish=value=>{overlay.remove();document.removeEventListener("keydown",onKey);resolve(value);};
+    const onKey=e=>{if(e.key==="Escape")finish(false);};
+    overlay.addEventListener("click",e=>{
+      if(e.target===overlay)finish(false);
+      const action=e.target.closest("[data-confirm-remove]");
+      if(action)finish(action.dataset.confirmRemove==="yes");
+    });
+    document.addEventListener("keydown",onKey);
+    document.body.appendChild(overlay);
+    overlay.querySelector('[data-confirm-remove="no"]')?.focus();
+  });
+}
+
 async function hrScheduleRemoveParticipant(detailId){
   if(!hrScheduleCanWrite())return;
-  if(!confirm("Hapus peserta ini dari jadwal? Data master peserta tidak akan dihapus."))return;
+  if(!await hrScheduleConfirmRemoveParticipant())return;
   try{
     const res=await hrApiRequest("hrRemoveScheduleParticipant",{idToken:HR_STATE.idToken,detailId});
     if(!res.ok)throw new Error(res.msg||res.error||"Gagal menghapus peserta dari jadwal.");
