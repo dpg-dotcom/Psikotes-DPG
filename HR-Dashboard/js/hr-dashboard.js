@@ -240,6 +240,7 @@ async function hrLoadDashboardData(options = {}) {
     hrUpdateConnectionStatus(true);
 
     hrApplyRoleVisibility();
+    window.dispatchEvent(new Event("hr:data-loaded"));
 
   } catch (error) {
 
