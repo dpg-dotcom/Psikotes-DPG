@@ -20,15 +20,21 @@ function hrScheduleRender() {
   const viewerNote = $("scheduleViewerNote");
   if (viewerNote) viewerNote.hidden = canWrite;
 
-  // Pengelolaan peserta sekarang dilakukan langsung di Detail Jadwal.
-  const legacyManage = $("btnManageScheduleParticipants");
-  if (legacyManage) { legacyManage.hidden = true; legacyManage.style.display = "none"; }
+  // Kedua kartu tetap tersedia; tindakan membutuhkan jadwal terpilih.
+  const manageButton = $("btnManageScheduleParticipants");
+  if (manageButton) {
+    manageButton.hidden = !canWrite;
+    manageButton.style.display = canWrite ? "" : "none";
+    const title = manageButton.querySelector("strong");
+    const desc = manageButton.querySelector("small");
+    if (title) title.textContent = "Tambah Peserta";
+    if (desc) desc.textContent = "Tambahkan peserta master ke jadwal yang dipilih.";
+    manageButton.disabled = !canWrite;
+  }
   const tokenButton = $("btnAddScheduleParticipant");
   if (tokenButton) {
     const title = tokenButton.querySelector("strong");
     const desc = tokenButton.querySelector("small");
-    const icon = tokenButton.querySelector(".schedule-tool-icon");
-    if (icon) icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 3 3-8 8M16 7l3 3"/></svg>';
     if (title) title.textContent = "Dapatkan Token";
     if (desc) desc.textContent = "Terbitkan atau tampilkan token permanen peserta jadwal.";
     tokenButton.disabled = !canWrite;
@@ -107,8 +113,53 @@ function hrScheduleRender() {
       pending.toLocaleString("id-ID");
   }
 }
-function hrScheduleRenderCalendar(){const host=$("scheduleCalendarDays"),label=$("scheduleMonthLabel");if(!host||!label)return;const m=HR_SCHEDULE_STATE.month,y=m.getFullYear(),mo=m.getMonth();label.textContent=m.toLocaleDateString("id-ID",{month:"long",year:"numeric"});const first=new Date(y,mo,1),start=new Date(y,mo,1-((first.getDay()+6)%7)),today=hrScheduleDateKey(new Date());const dates=new Set(HR_SCHEDULE_STATE.items.map(x=>hrScheduleDateKey(x.tanggalTes)));let out="";for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const key=hrScheduleDateKey(d),cls=[d.getMonth()!==mo?"is-outside":"",key===today?"is-today":"",dates.has(key)?"has-schedule":"",key===HR_SCHEDULE_STATE.selectedDate?"is-selected":""].filter(Boolean).join(" ");out+=`<button type="button" class="schedule-day ${cls}" data-schedule-date="${key}">${d.getDate()}</button>`;}host.innerHTML=out;}
-function hrScheduleRenderList(){const host=$("scheduleList"),count=$("scheduleCount"),label=$("scheduleSelectedDate");if(!host)return;const selected=HR_SCHEDULE_STATE.selectedDate;const rows=HR_SCHEDULE_STATE.items.filter(x=>!selected||hrScheduleDateKey(x.tanggalTes)===selected);if(count)count.textContent=`${rows.length} jadwal`;if(label)label.textContent=selected?new Date(`${selected}T00:00:00`).toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):"Semua Jadwal";host.innerHTML=rows.length?rows.map(x=>`<button type="button" class="schedule-item ${x.scheduleId===HR_SCHEDULE_STATE.selectedScheduleId?"is-active":""}" data-schedule-id="${hrEscape(x.scheduleId)}"><span><b>${hrEscape(x.tanggalTes)}</b><small>${hrEscape(x.totalPeserta||0)} peserta terdaftar</small></span><span class="schedule-status">${hrEscape(x.status||"Draft")}</span></button>`).join(""):'<div class="empty-state">Belum ada jadwal pada tanggal ini.</div>';}
+function hrScheduleRenderCalendar(){
+  const host=$("scheduleCalendarDays"),label=$("scheduleMonthLabel");
+  if(!host||!label)return;
+  const m=HR_SCHEDULE_STATE.month,y=m.getFullYear(),mo=m.getMonth();
+  label.textContent=m.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+  const first=new Date(y,mo,1),start=new Date(y,mo,1-((first.getDay()+6)%7));
+  const today=hrScheduleDateKey(new Date());
+  const dateStates=new Map();
+  HR_SCHEDULE_STATE.items.forEach(item=>{
+    const key=hrScheduleDateKey(item.tanggalTes);
+    if(key)dateStates.set(key,key<today?"past":"upcoming");
+  });
+  let out="";
+  for(let i=0;i<42;i++){
+    const d=new Date(start);d.setDate(start.getDate()+i);
+    const key=hrScheduleDateKey(d),state=dateStates.get(key);
+    const cls=[
+      d.getMonth()!==mo?"is-outside":"",
+      key===today?"is-today":"",
+      state==="past"?"has-past-schedule":"",
+      state==="upcoming"?"has-upcoming-schedule":"",
+      key===HR_SCHEDULE_STATE.selectedDate?"is-selected":""
+    ].filter(Boolean).join(" ");
+    out+=`<button type="button" class="schedule-day ${cls}" data-schedule-date="${key}" aria-label="${key}${state?`, jadwal ${state==="past"?"sudah lewat":"mendatang"}`:""}">${d.getDate()}</button>`;
+  }
+  host.innerHTML=out;
+}
+function hrScheduleRenderList(){
+  const host=$("scheduleList"),count=$("scheduleCount"),label=$("scheduleSelectedDate");
+  if(!host)return;
+  const selected=HR_SCHEDULE_STATE.selectedDate;
+  const rows=HR_SCHEDULE_STATE.items.filter(x=>!selected||hrScheduleDateKey(x.tanggalTes)===selected);
+  if(count)count.textContent=`${rows.length} jadwal`;
+  if(label)label.textContent=selected?new Date(`${selected}T00:00:00`).toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):"Semua Jadwal";
+  host.innerHTML=rows.length?rows.map(x=>{
+    const active=String(x.scheduleId)===String(HR_SCHEDULE_STATE.selectedScheduleId);
+    return `<article class="schedule-item-row ${active?"is-active":""}">
+      <button type="button" class="schedule-item-select" data-schedule-id="${hrEscape(x.scheduleId)}" aria-pressed="${active}">
+        <span><b>${hrEscape(x.tanggalTes)}</b><small>${hrEscape(x.totalPeserta||0)} peserta terdaftar</small></span>
+        <span class="schedule-status">${hrEscape(x.status||"Draft")}</span>
+      </button>
+      <button type="button" class="schedule-item-view" data-view-schedule="${hrEscape(x.scheduleId)}" aria-label="Lihat detail jadwal ${hrEscape(x.tanggalTes)}" title="Lihat detail jadwal">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>Lihat</span>
+      </button>
+    </article>`;
+  }).join(""):'<div class="empty-state">Belum ada jadwal pada tanggal ini.</div>';
+}
 async function hrScheduleOpenDetail(id){
   try{
     const r=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_DATA,{idToken:HR_STATE.idToken,scheduleId:id});
@@ -132,6 +183,7 @@ async function hrScheduleOpenDetail(id){
           </div>
           <div class="schedule-detail-head-actions">
             <span class="schedule-status">${hrEscape(r.schedule?.status||"Draft")}</span>
+            ${canWrite?'<button type="button" class="btn btn-secondary" id="btnDetailGetTokens">Dapatkan Token</button>':""}
             <button type="button" class="btn btn-close" data-close-schedule-detail aria-label="Tutup detail jadwal">×</button>
           </div>
         </div>
@@ -154,7 +206,10 @@ async function hrScheduleOpenDetail(id){
       </section>`;
 
     
-if (canWrite) {
+const detailTokenButton=$("btnDetailGetTokens");
+    if(detailTokenButton)detailTokenButton.addEventListener("click",()=>hrScheduleOpenAddNewParticipant());
+
+    if (canWrite) {
   let selectedEmployeeId = "";
 
   const input = $("scheduleInlineParticipantSearch");
@@ -679,12 +734,44 @@ async function hrScheduleRemoveParticipant(detailId){
 function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
   document.addEventListener("keydown",e=>{
     if(e.key==="Escape" && !$("scheduleDetail")?.hidden)hrScheduleCloseDetail();
-  });on("btnAddScheduleParticipant","click",hrScheduleOpenAddNewParticipant);on("scheduleDetail","click",e=>{
+  });on("btnAddScheduleParticipant","click",async()=>{
+    const id=HR_SCHEDULE_STATE.selectedScheduleId;
+    if(!id){hrScheduleNotify("Pilih jadwal terlebih dahulu.");return;}
+    if(String(HR_SCHEDULE_STATE.currentSchedule?.schedule?.scheduleId||"")!==String(id)){
+      try{
+        const r=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_DATA,{idToken:HR_STATE.idToken,scheduleId:id});
+        if(!r.ok)throw new Error(r.msg||r.error||"Gagal memuat jadwal.");
+        HR_SCHEDULE_STATE.currentSchedule=r;
+      }catch(error){hrScheduleNotify(error.message);return;}
+    }
+    hrScheduleOpenAddNewParticipant();
+  });on("scheduleDetail","click",e=>{
   if(e.target.matches("[data-close-schedule-detail]") || e.target===$("scheduleDetail")){
     hrScheduleCloseDetail();
     return;
   }
   const b=e.target.closest("[data-remove-schedule-detail]");
   if(b)hrScheduleRemoveParticipant(b.dataset.removeScheduleDetail);
-});on("btnOpenCreateSchedule","click",hrScheduleOpenModal);on("btnSchedulePrev","click",()=>{HR_SCHEDULE_STATE.month.setMonth(HR_SCHEDULE_STATE.month.getMonth()-1);hrScheduleRenderCalendar();});on("btnScheduleNext","click",()=>{HR_SCHEDULE_STATE.month.setMonth(HR_SCHEDULE_STATE.month.getMonth()+1);hrScheduleRenderCalendar();});on("scheduleCalendarDays","click",e=>{const b=e.target.closest("[data-schedule-date]");if(!b)return;HR_SCHEDULE_STATE.selectedDate=b.dataset.scheduleDate;HR_SCHEDULE_STATE.selectedScheduleId=null;hrScheduleCloseDetail();hrScheduleRender();});on("scheduleList","click",e=>{const b=e.target.closest("[data-schedule-id]");if(b)hrScheduleOpenDetail(b.dataset.scheduleId);});on("scheduleParticipantSearch","input",hrScheduleRenderParticipantChoices);on("scheduleParticipantChoices","change",e=>{const t=e.target;if(t.type!=="checkbox")return;t.checked?HR_SCHEDULE_STATE.selectedIds.add(t.value):HR_SCHEDULE_STATE.selectedIds.delete(t.value);hrScheduleUpdateSelectedCount();});on("btnSubmitSchedule","click",()=>hrScheduleCreate().catch(e=>hrScheduleNotify(e.message)));$("scheduleCreateModal")?.addEventListener("click",e=>{if(e.target.matches("[data-close-schedule-modal]"))hrScheduleCloseModal();});}
+});on("btnOpenCreateSchedule","click",hrScheduleOpenModal);on("btnSchedulePrev","click",()=>{HR_SCHEDULE_STATE.month.setMonth(HR_SCHEDULE_STATE.month.getMonth()-1);hrScheduleRenderCalendar();});on("btnScheduleNext","click",()=>{HR_SCHEDULE_STATE.month.setMonth(HR_SCHEDULE_STATE.month.getMonth()+1);hrScheduleRenderCalendar();});on("scheduleCalendarDays","click",e=>{const b=e.target.closest("[data-schedule-date]");if(!b)return;HR_SCHEDULE_STATE.selectedDate=b.dataset.scheduleDate;HR_SCHEDULE_STATE.selectedScheduleId=null;hrScheduleCloseDetail();hrScheduleRender();});on("scheduleList","click",e=>{
+    const view=e.target.closest("[data-view-schedule]");
+    if(view){e.stopPropagation();hrScheduleOpenDetail(view.dataset.viewSchedule);return;}
+    const b=e.target.closest("[data-schedule-id]");
+    if(!b)return;
+    const id=b.dataset.scheduleId;
+    if(String(HR_SCHEDULE_STATE.selectedScheduleId)===String(id)){
+      HR_SCHEDULE_STATE.selectedScheduleId=null;
+      HR_SCHEDULE_STATE.currentSchedule=null;
+      hrScheduleCloseDetail();
+    }else{
+      HR_SCHEDULE_STATE.selectedScheduleId=id;
+      HR_SCHEDULE_STATE.currentSchedule=null;
+    }
+    hrScheduleRenderList();
+  });
+  on("btnManageScheduleParticipants","click",async()=>{
+    const id=HR_SCHEDULE_STATE.selectedScheduleId;
+    if(!id){hrScheduleNotify("Pilih jadwal terlebih dahulu.");return;}
+    await hrScheduleOpenDetail(id);
+    $("scheduleInlineParticipantSearch")?.focus();
+  });on("scheduleParticipantSearch","input",hrScheduleRenderParticipantChoices);on("scheduleParticipantChoices","change",e=>{const t=e.target;if(t.type!=="checkbox")return;t.checked?HR_SCHEDULE_STATE.selectedIds.add(t.value):HR_SCHEDULE_STATE.selectedIds.delete(t.value);hrScheduleUpdateSelectedCount();});on("btnSubmitSchedule","click",()=>hrScheduleCreate().catch(e=>hrScheduleNotify(e.message)));$("scheduleCreateModal")?.addEventListener("click",e=>{if(e.target.matches("[data-close-schedule-modal]"))hrScheduleCloseModal();});}
 document.addEventListener("DOMContentLoaded",()=>{hrScheduleBind();window.addEventListener("hr:data-loaded",()=>{hrScheduleLoad();});});
