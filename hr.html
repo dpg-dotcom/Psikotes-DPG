@@ -346,7 +346,7 @@
             <span class="section-eyebrow">REPORT CENTER</span>
             <h3>Laporan Psikotes</h3>
             <p>
-              Pratinjau dan ekspor laporan berdasarkan filter aktif.
+              Unduh rekap hasil tes peserta dalam format Excel (.xlsx).
             </p>
           </div>
 
@@ -356,9 +356,9 @@
         <div class="report-actions">
 
           <div class="report-description">
-            <strong>Laporan Rekap Hasil</strong>
+            <strong>Rekap Hasil Tes (Excel)</strong>
             <p>
-              Berisi ringkasan hasil peserta yang telah menyelesaikan tes.
+              Berisi tanggal tes, token, nama, IQ, kategori IQ, dan Score Math.
             </p>
           </div>
 
@@ -367,7 +367,7 @@
             id="btnPreviewReport"
             class="btn btn-primary"
           >
-            Lihat Rekap
+            Unduh Rekap Excel
           </button>
 
         </div>
@@ -394,7 +394,10 @@
 
   </section>
 <script>
-document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('btnPreviewReport');if(b)b.addEventListener('click',()=>{if(!HR_STATE.isAuthenticated){hrNotify('Silakan login terlebih dahulu.','warning');return;}location.href='report.html';});});
+document.addEventListener("DOMContentLoaded", () => {
+  const button = document.getElementById("btnPreviewReport");
+  if (button) button.addEventListener("click", hrOpenReportPreview);
+});
 </script>
 </body>
 </html>
