@@ -9,7 +9,6 @@ function hrScheduleNotify(msg){const el=$("scheduleMessage");if(el)el.textConten
 async function hrScheduleLoad(){if(!hrScheduleCanRead())return;try{const [s,p]=await Promise.all([hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULES,{idToken:HR_STATE.idToken}),hrApiRequest(HR_CONFIG.ACTIONS.PARTICIPANTS,{idToken:HR_STATE.idToken})]);if(!s.ok)throw new Error(s.msg||s.error||"Gagal memuat jadwal.");if(!p.ok)throw new Error(p.msg||p.error||"Gagal memuat peserta.");HR_SCHEDULE_STATE.items=Array.isArray(s.data)?s.data:[];HR_SCHEDULE_STATE.participants=Array.isArray(p.data)?p.data:[];hrScheduleRender();}catch(e){hrScheduleNotify(e.message);}}
 
 function hrScheduleRender() {
-  hrScheduleRenderCalendar();
   hrScheduleRenderList();
 
   const canWrite = hrScheduleCanWrite();
@@ -48,70 +47,25 @@ function hrScheduleRender() {
       String(HR_SCHEDULE_STATE.items.length);
   }
 
-  // Data peserta
-  const completed = Array.isArray(HR_STATE.peserta)
-    ? HR_STATE.peserta.length
-    : 0;
-
-  const totalMaster = HR_SCHEDULE_STATE.participants.length;
-
-  const pending = Math.max(0, totalMaster - completed);
-
-  // Jumlah peserta selesai / total master
+  // Statistik hanya menghitung peserta yang sudah menyelesaikan tes.
+  const completedRows = Array.isArray(HR_STATE.peserta) ? HR_STATE.peserta : [];
+  const completed = completedRows.length;
   const totalElement = $("totalPeserta");
+  if (totalElement) totalElement.textContent = completed.toLocaleString("id-ID");
 
-  if (totalElement) {
-    totalElement.textContent =
-      `${completed.toLocaleString("id-ID")} / ${totalMaster.toLocaleString("id-ID")}`;
-  }
-
-  // Persentase penyelesaian
-  const percentage = totalMaster > 0
-    ? Math.min(100, (completed / totalMaster) * 100)
-    : 0;
-
-  const percentText = percentage.toLocaleString("id-ID", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-
-  const progressText = $("summaryProgressText");
-  if (progressText) {
-    progressText.textContent =
-      `${pending.toLocaleString("id-ID")} peserta belum ujian`;
-  }
-
-  const progressPercent = $("summaryProgressPercent");
-  if (progressPercent) {
-    progressPercent.textContent = `${percentText}%`;
-  }
-
-  const progressBar = $("summaryProgressBar");
-  if (progressBar) {
-    progressBar.style.width = `${percentage}%`;
-  }
-
-  const progressTrack = $("summaryProgressTrack");
-  if (progressTrack) {
-    progressTrack.setAttribute(
-      "aria-valuenow",
-      percentage.toFixed(2)
-    );
-  }
-
-  // Kartu peserta sudah tes
+  const categoryOf = row => String(
+    row?.["Kategori IQ Final"] ?? row?.kategoriIQFinal ?? row?.kategori ?? ""
+  ).trim().toLowerCase();
+  const meets = completedRows.filter(row => {
+    const category = categoryOf(row);
+    return /low\s*average|average|superior|very\s*superior|gifted|genius/.test(category)
+      && !/below|borderline|defective|mentally/.test(category);
+  }).length;
+  const below = Math.max(0, completed - meets);
   const completedElement = $("pesertaSudahTes");
-  if (completedElement) {
-    completedElement.textContent =
-      completed.toLocaleString("id-ID");
-  }
-
-  // Kartu peserta belum tes
+  if (completedElement) completedElement.textContent = meets.toLocaleString("id-ID");
   const pendingElement = $("pesertaBelumTes");
-  if (pendingElement) {
-    pendingElement.textContent =
-      pending.toLocaleString("id-ID");
-  }
+  if (pendingElement) pendingElement.textContent = below.toLocaleString("id-ID");
 }
 function hrScheduleRenderCalendar(){
   const host=$("scheduleCalendarDays"),label=$("scheduleMonthLabel");
@@ -151,10 +105,10 @@ function hrScheduleRenderList(){
     const active=String(x.scheduleId)===String(HR_SCHEDULE_STATE.selectedScheduleId);
     return `<article class="schedule-item-row ${active?"is-active":""}">
       <button type="button" class="schedule-item-select" data-schedule-id="${hrEscape(x.scheduleId)}" aria-pressed="${active}">
-        <span><b>${hrEscape(x.tanggalTes)}</b><small>${hrEscape(x.totalPeserta||0)} peserta terdaftar</small></span>
+        <span><b>${hrEscape(x.namaSesi || x.sessionName || x.sessionLabel || `Sesi ${HR_SCHEDULE_STATE.items.indexOf(x)+1}`)}</b><small>${hrEscape(x.totalPeserta||0)} peserta</small></span>
         <span class="schedule-status">${hrEscape(x.status||"Draft")}</span>
       </button>
-      <button type="button" class="schedule-item-view" data-view-schedule="${hrEscape(x.scheduleId)}" aria-label="Lihat detail jadwal ${hrEscape(x.tanggalTes)}" title="Lihat detail jadwal">
+      <button type="button" class="schedule-item-view" data-view-schedule="${hrEscape(x.scheduleId)}" aria-label="Lihat detail ${hrEscape(x.namaSesi || x.sessionName || `Sesi ${HR_SCHEDULE_STATE.items.indexOf(x)+1}`)}" title="Lihat detail jadwal">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>Lihat</span>
       </button>
     </article>`;
@@ -752,7 +706,7 @@ function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
   }
   const b=e.target.closest("[data-remove-schedule-detail]");
   if(b)hrScheduleRemoveParticipant(b.dataset.removeScheduleDetail);
-});on("btnOpenCreateSchedule","click",hrScheduleOpenModal);on("btnSchedulePrev","click",()=>{HR_SCHEDULE_STATE.month.setMonth(HR_SCHEDULE_STATE.month.getMonth()-1);hrScheduleRenderCalendar();});on("btnScheduleNext","click",()=>{HR_SCHEDULE_STATE.month.setMonth(HR_SCHEDULE_STATE.month.getMonth()+1);hrScheduleRenderCalendar();});on("scheduleCalendarDays","click",e=>{const b=e.target.closest("[data-schedule-date]");if(!b)return;HR_SCHEDULE_STATE.selectedDate=b.dataset.scheduleDate;HR_SCHEDULE_STATE.selectedScheduleId=null;hrScheduleCloseDetail();hrScheduleRender();});on("scheduleList","click",e=>{
+});on("btnOpenCreateSchedule","click",hrScheduleOpenModal);on("scheduleList","click",e=>{
     const view=e.target.closest("[data-view-schedule]");
     if(view){e.stopPropagation();hrScheduleOpenDetail(view.dataset.viewSchedule);return;}
     const b=e.target.closest("[data-schedule-id]");
