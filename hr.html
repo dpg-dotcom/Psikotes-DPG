@@ -26,6 +26,7 @@
   <script src="HR-Dashboard/js/hr-excel.js" defer></script>
   <script src="HR-Dashboard/js/hr-admin.js" defer></script>
   <script src="HR-Dashboard/js/hr-app.js" defer></script>
+  <script src="HR-Dashboard/js/hr-schedule.js" defer></script>
 </head>
 
 <body>
@@ -200,6 +201,14 @@
       </section>
 
 
+
+      <!-- SCHEDULE MANAGEMENT (shared read view for Admin and Viewer) -->
+      <section id="scheduleSection" class="content-panel schedule-panel">
+        <div class="panel-heading"><div><span class="section-eyebrow">SCHEDULE MANAGEMENT</span><h3>Jadwal Tes</h3><p>Kalender dan daftar jadwal psikotes CFIT 3B.</p></div><div class="panel-actions" id="scheduleAdminActions" hidden><button type="button" id="btnOpenCreateSchedule" class="btn btn-warning">+ Buat Jadwal</button></div></div>
+        <div class="schedule-layout"><div class="schedule-calendar-card"><div class="schedule-calendar-head"><button type="button" class="btn btn-outline" id="btnSchedulePrev" aria-label="Bulan sebelumnya">‹</button><strong id="scheduleMonthLabel">-</strong><button type="button" class="btn btn-outline" id="btnScheduleNext" aria-label="Bulan berikutnya">›</button></div><div class="schedule-calendar-grid schedule-weekdays"><span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span></div><div id="scheduleCalendarDays" class="schedule-calendar-grid"></div></div><div class="schedule-list-card"><div class="schedule-list-heading"><strong id="scheduleSelectedDate">Semua Jadwal</strong><span id="scheduleCount">0 jadwal</span></div><div id="scheduleList" class="schedule-list"><div class="empty-state">Memuat jadwal...</div></div></div></div>
+        <div id="scheduleDetail" class="schedule-detail" hidden></div><div id="scheduleMessage" class="data-message" role="status" aria-live="polite"></div>
+      </section>
+      <div id="scheduleCreateModal" class="modal" hidden><div class="modal-backdrop" data-close-schedule-modal></div><div class="schedule-modal-container" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle"><div class="schedule-modal-header"><div><h3 id="scheduleModalTitle">Buat Jadwal Tes</h3><p>Pilih tanggal dan peserta dari master peserta.</p></div><button type="button" class="btn btn-close" data-close-schedule-modal aria-label="Tutup">×</button></div><div class="schedule-modal-body"><label for="scheduleDateInput">Tanggal Tes</label><input id="scheduleDateInput" type="date" required><label for="scheduleParticipantSearch">Cari Peserta</label><input id="scheduleParticipantSearch" type="search" placeholder="Cari Employee ID atau nama..."><div id="scheduleParticipantChoices" class="schedule-participant-choices"><div class="empty-state">Memuat master peserta...</div></div><div class="schedule-modal-actions"><span id="scheduleSelectedCount">0 peserta dipilih</span><button type="button" id="btnSubmitSchedule" class="btn btn-primary">Simpan Jadwal</button></div></div></div></div>
       <!-- =====================================
            PARTICIPANT DATA
       ====================================== -->
