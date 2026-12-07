@@ -1717,3 +1717,9 @@ html[data-hr-mode="KRT"] .participant-table tr:hover {
   outline:2px solid var(--gold)!important;
   outline-offset:1px;
 }
+
+/* CFIT 3B V2: centered KPI values without progress bar */
+.summary-card { text-align:center; }
+.summary-card-label { text-align:left; }
+.summary-card > strong { display:block; width:100%; text-align:center; font-size:34px; margin-top:14px; }
+.summary-card-progress .summary-progress-meta, .summary-card-progress .summary-progress-track { display:none !important; }
