@@ -526,19 +526,6 @@ body.schedule-detail-open {
   }
 }
 
-
-/* HR DASHBOARD PRIMARY NAVIGATION */
-.hr-primary-nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px;padding:10px;background:rgba(20,34,56,.72);border:1px solid rgba(116,145,180,.2);border-radius:14px}
-.hr-nav-btn{border:1px solid transparent;background:transparent;color:#aebed2;padding:11px 16px;border-radius:9px;font:600 13px inherit;cursor:pointer;transition:.2s}
-.hr-nav-btn:hover{background:rgba(59,130,246,.12);color:#fff}
-.hr-nav-btn.active{background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;box-shadow:0 5px 16px rgba(37,99,235,.22)}
-.hr-page-placeholder{padding:28px;border:1px solid rgba(116,145,180,.22);border-radius:14px;background:rgba(20,34,56,.65);margin-bottom:20px}
-.hr-page-placeholder h3{margin:0 0 8px;color:#f1f5f9}
-.hr-page-placeholder p{color:#9fb0c7;line-height:1.65;margin:0}
-.hr-placeholder-meta{display:inline-flex;margin-top:16px;padding:7px 11px;border-radius:20px;background:rgba(245,158,11,.12);color:#fbbf24;font-size:12px;font-weight:700}
-.hr-page[hidden]{display:none!important}
-@media(max-width:640px){.hr-primary-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.hr-nav-btn{padding:10px 8px;font-size:12px}}
-
 </style>
 </head>
 
@@ -648,36 +635,37 @@ body.schedule-detail-open {
       <!-- PAGE INTRODUCTION -->
       <section class="page-intro">
 
-        <div>
+        <div class="page-intro-copy">
           <span class="section-eyebrow">HUMAN RESOURCES</span>
-          <h2>HR Dashboard</h2>
+          <h2>Hasil Psikotes Peserta</h2>
           <p>
-            Pusat pengelolaan identitas karyawan, jadwal, token, dan hasil psikotes CFIT 3B.
+            Monitoring dan pengelolaan hasil psikotes CFIT 3B.
           </p>
         </div>
 
-        <div class="system-status">
+        <div class="page-intro-actions">
+          <div class="participant-mode-switch" role="group" aria-label="Pilih jenis peserta">
+            <span class="mode-switch-label">MODE PESERTA</span>
+            <button type="button" id="btnModePST" class="mode-switch-btn is-active" aria-pressed="true">
+              <span class="mode-dot"></span> PST · Karyawan
+            </button>
+            <button type="button" id="btnModeKRT" class="mode-switch-btn" aria-pressed="false">
+              <span class="mode-dot"></span> KRT · Rekrutmen
+            </button>
+          </div>
+          <div class="system-status">
           <span id="connectionIndicator" class="status-indicator"></span>
           <span id="connectionStatus">Menunggu koneksi</span>
+          </div>
         </div>
 
       </section>
 
-      <!-- PRIMARY HR NAVIGATION -->
-      <nav class="hr-primary-nav" aria-label="Navigasi HR Dashboard">
-        <button type="button" class="hr-nav-btn active" data-hr-page="overview">Ringkasan</button>
-        <button type="button" class="hr-nav-btn" data-hr-page="identity">Identitas Karyawan</button>
-        <button type="button" class="hr-nav-btn" data-hr-page="schedule">Tes Terjadwal</button>
-        <button type="button" class="hr-nav-btn" data-hr-page="tokens">Token Tes</button>
-        <button type="button" class="hr-nav-btn" data-hr-page="results">Hasil Psikotes</button>
-        <button type="button" class="hr-nav-btn" data-hr-page="reports">Laporan</button>
-      </nav>
 
       <!-- =====================================
            SUMMARY CARDS
       ====================================== -->
 
-<section id="hrPageOverview" class="hr-page" data-hr-page-panel="overview">
 <section class="summary-grid" aria-label="Ringkasan psikotes dan jadwal">
 
   <!-- PESERTA SELESAI -->
@@ -766,22 +754,10 @@ body.schedule-detail-open {
   </article>
 
 </section>
-</section>
 
-      <!-- IDENTITY PAGE -->
-      <section id="hrPageIdentity" class="hr-page" data-hr-page-panel="identity" hidden>
-        <div class="panel-heading"><div><span class="section-eyebrow">EMPLOYEE DIRECTORY</span><h3>Identitas Karyawan</h3><p>Informasi identitas dan status peserta psikotes karyawan.</p></div></div>
-        <div class="hr-page-placeholder"><h3>Pengelolaan Identitas Karyawan</h3><p>Halaman ini disiapkan untuk menampilkan daftar karyawan, pencarian Employee ID atau nama, penambahan identitas, serta impor data karyawan. Integrasi data akan diaktifkan setelah penyesuaian backend, agar data lama tetap aman.</p><span class="hr-placeholder-meta">Antarmuka disiapkan · Integrasi data menyusul</span></div>
-      </section>
-
-      <!-- TOKEN PAGE -->
-      <section id="hrPageTokens" class="hr-page" data-hr-page-panel="tokens" hidden>
-        <div class="panel-heading"><div><span class="section-eyebrow">TOKEN MANAGEMENT</span><h3>Token Tes</h3><p>Pemantauan token peserta dan status penggunaannya.</p></div></div>
-        <div class="hr-page-placeholder"><h3>Manajemen Token Tes</h3><p>Area ini akan menampilkan token, nama peserta, jadwal tes, dan status token. Penerbitan token belum diaktifkan pada tahap perubahan tampilan ini.</p><span class="hr-placeholder-meta">Antarmuka disiapkan · Penerbitan belum diaktifkan</span></div>
-      </section>
 
       <!-- SCHEDULE MANAGEMENT: shared layout for Admin and Viewer -->
-      <section id="scheduleSection" class="content-panel schedule-panel hr-page" data-hr-page-panel="schedule" hidden>
+      <section id="scheduleSection" class="content-panel schedule-panel">
         <div class="panel-heading">
           <div><span class="section-eyebrow">SCHEDULE MANAGEMENT</span><h3>Daftar Jadwal Tes</h3><p>Kalender penjadwalan dan pengelolaan pelaksanaan psikotes CFIT 3B.</p></div>
           <div class="panel-actions" id="scheduleAdminActions" hidden><button type="button" id="btnOpenCreateSchedule" class="btn btn-warning">＋ Tambah Jadwal</button></div>
@@ -865,7 +841,7 @@ body.schedule-detail-open {
       <!-- =====================================
            PARTICIPANT DATA
       ====================================== -->
-      <section class="content-panel hr-page" data-hr-page-panel="results" hidden>
+      <section class="content-panel">
 
         <div class="panel-heading">
 
@@ -999,7 +975,7 @@ body.schedule-detail-open {
       <!-- =====================================
            REPORT SECTION
       ====================================== -->
-      <section class="content-panel report-panel hr-page" data-hr-page-panel="reports" hidden>
+      <section class="content-panel report-panel">
 
         <div class="panel-heading">
 
@@ -1054,27 +1030,5 @@ body.schedule-detail-open {
     </main>
 
   </section>
-
-<script>
-(function(){
-  function activateHrPage(page){
-    document.querySelectorAll('[data-hr-page-panel]').forEach(function(panel){
-      panel.hidden = panel.getAttribute('data-hr-page-panel') !== page;
-    });
-    document.querySelectorAll('[data-hr-page]').forEach(function(button){
-      var active = button.getAttribute('data-hr-page') === page;
-      button.classList.toggle('active', active);
-      button.setAttribute('aria-current', active ? 'page' : 'false');
-    });
-    if(page === 'schedule' && typeof hrScheduleLoad === 'function'){ hrScheduleLoad(); }
-  }
-  document.addEventListener('DOMContentLoaded', function(){
-    document.querySelectorAll('[data-hr-page]').forEach(function(button){
-      button.addEventListener('click', function(){ activateHrPage(button.getAttribute('data-hr-page')); });
-    });
-    activateHrPage('overview');
-  });
-})();
-</script>
 </body>
 </html>
