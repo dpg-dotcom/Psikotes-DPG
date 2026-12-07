@@ -175,29 +175,25 @@
 /* SCHEDULE TOOLS: compact, aligned, consistent action cards */
 .schedule-dashboard-layout {
   display: grid !important;
-  grid-template-columns: minmax(250px, 0.9fr) minmax(350px, 1.3fr) minmax(270px, 0.95fr) !important;
-  align-items: stretch !important;
+  grid-template-columns: minmax(260px, 0.95fr) minmax(360px, 1.4fr) minmax(270px, 0.9fr) !important;
+  align-items: start !important;
   gap: 14px !important;
 }
 
-/* Flatten wrappers so calendar, schedule list and participant tools
-   become three equal-height columns in the same row. */
-.schedule-main-column,
+.schedule-main-column {
+  min-width: 0;
+}
+
 .schedule-layout {
-  display: contents !important;
+  display: contents;
 }
 
 .schedule-calendar-card,
 .schedule-list-card,
 .schedule-tools-panel {
   min-width: 0;
-  min-height: 100%;
-  height: auto !important;
+  height: 100%;
   box-sizing: border-box;
-}
-
-.schedule-detail {
-  grid-column: 1 / -1;
 }
 
 .schedule-tools-panel {
@@ -316,12 +312,12 @@
 
 @media (max-width: 1100px) {
   .schedule-dashboard-layout {
-    grid-template-columns: minmax(230px, 0.9fr) minmax(300px, 1.2fr) !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) !important;
   }
 
   .schedule-tools-panel {
     grid-column: 1 / -1;
-    height: auto !important;
+    height: auto;
   }
 
   .schedule-tools-list {
@@ -344,6 +340,79 @@
   .schedule-tools-list {
     grid-template-columns: 1fr !important;
   }
+}
+
+
+
+/* DETAIL JADWAL: modal overlay agar panel Pengelolaan Peserta tidak bergeser */
+#scheduleDetail[hidden] { display: none !important; }
+#scheduleDetail:not([hidden]) {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 12000 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 24px !important;
+  box-sizing: border-box !important;
+  overflow: auto !important;
+  background: rgba(3, 9, 20, .76) !important;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+.schedule-detail-dialog {
+  position: relative;
+  width: min(100%, 1050px);
+  max-height: min(86dvh, 820px);
+  overflow: auto;
+  padding: 22px;
+  box-sizing: border-box;
+  border: 1px solid rgba(112, 145, 185, .32);
+  border-radius: 18px;
+  background: #111e31;
+  color: #e8eef8;
+  box-shadow: 0 24px 80px rgba(0,0,0,.48);
+}
+.schedule-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.schedule-detail-head > div:first-child b {
+  display: block;
+  font-size: 19px;
+  margin-bottom: 6px;
+}
+.schedule-detail-head small { color: #a9bad0; }
+.schedule-detail-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.schedule-detail-head-actions .btn-close {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-size: 25px;
+  line-height: 1;
+}
+.schedule-detail-dialog .table-container {
+  max-height: calc(86dvh - 150px);
+  overflow: auto;
+}
+body.schedule-detail-open { overflow: hidden !important; }
+@media (max-width: 680px) {
+  #scheduleDetail:not([hidden]) { padding: 12px !important; }
+  .schedule-detail-dialog { padding: 15px; border-radius: 14px; }
+  .schedule-detail-head { align-items: flex-start; }
+  .schedule-detail-head-actions { gap: 7px; }
 }
 
 </style>
