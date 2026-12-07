@@ -1484,3 +1484,21 @@ select:focus-visible {
 @media(max-width:1100px){.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.schedule-dashboard-layout{grid-template-columns:1fr}.schedule-tools-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.schedule-tools-heading{grid-column:1/-1;margin-bottom:0}.schedule-viewer-note{grid-column:1/-1}}
 @media(max-width:760px){.schedule-layout{grid-template-columns:1fr}.schedule-tools-panel{grid-template-columns:1fr}.schedule-tools-heading{grid-column:auto}.schedule-viewer-note{grid-column:auto}.schedule-panel{padding:17px}}
 @media(max-width:480px){.summary-grid{grid-template-columns:1fr 1fr;gap:10px}.summary-card{padding:13px;min-height:100px}.summary-card strong{font-size:23px}.summary-card-label{font-size:10px}.schedule-day{min-height:34px;font-size:10px}.schedule-calendar-card,.schedule-list-card{padding:11px}}
+
+
+/* =========================================================
+   PST / KRT MODE SWITCH — additive, legacy layout preserved
+========================================================= */
+.page-intro { align-items: center; }
+.page-intro-actions { display:flex; align-items:center; gap:18px; flex-wrap:wrap; justify-content:flex-end; }
+.participant-mode-switch { display:flex; align-items:center; gap:7px; padding:6px; border:1px solid var(--border); border-radius:12px; background:var(--bg-secondary); }
+.mode-switch-label { padding:0 8px; color:var(--muted); font-size:9px; font-weight:800; letter-spacing:.09em; white-space:nowrap; }
+.mode-switch-btn { display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:0 12px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--text-secondary); font:inherit; font-size:11px; font-weight:750; cursor:pointer; transition:all .2s ease; white-space:nowrap; }
+.mode-dot { width:8px; height:8px; border-radius:50%; background:currentColor; opacity:.7; }
+.mode-switch-btn.is-active[data-mode="PST"], .mode-switch-btn#btnModePST.is-active { color:#fff; background:#2563eb; box-shadow:0 3px 12px rgba(37,99,235,.25); }
+.mode-switch-btn.is-active[data-mode="KRT"], .mode-switch-btn#btnModeKRT.is-active { color:#fff; background:#a96524; box-shadow:0 3px 12px rgba(169,101,36,.25); }
+html[data-hr-mode="KRT"] { --primary:#b77932; --primary-hover:#965b20; --primary-soft:rgba(183,121,50,.16); --gold:#d5a24e; --gold-soft:rgba(213,162,78,.15); }
+html[data-hr-mode="KRT"] .section-eyebrow { color:#d6a15b; }
+html[data-hr-mode="PST"] { --primary:#3b82f6; --primary-hover:#2563eb; --primary-soft:rgba(59,130,246,.14); }
+@media(max-width:760px){ .page-intro { align-items:flex-start; flex-direction:column; gap:14px; } .page-intro-actions { width:100%; justify-content:space-between; gap:10px; } .participant-mode-switch { flex:1; } .mode-switch-label { display:none; } .mode-switch-btn { flex:1; justify-content:center; padding:0 8px; font-size:10px; } }
+@media(max-width:420px){ .page-intro-actions { align-items:flex-start; flex-direction:column; } .participant-mode-switch { width:100%; } }
