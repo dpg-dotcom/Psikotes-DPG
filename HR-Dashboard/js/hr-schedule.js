@@ -4,7 +4,7 @@ const HR_SCHEDULE_STATE={items:[],participants:[],selectedDate:null,selectedSche
 
 function hrScheduleCanRead(){return HR_STATE.isAuthenticated&&hrHasPermission("schedule.read")&&HR_STATE.idToken;}
 function hrScheduleCanWrite(){return HR_STATE.isAuthenticated&&hrIsAdmin()&&hrHasPermission("schedule.write")&&HR_STATE.idToken;}
-function hrScheduleDateKey(v){const s=String(v||"");if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const d=new Date(v);return Number.isNaN(d.getTime())?"":`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+function hrScheduleDateKey(v){if(v instanceof Date){if(Number.isNaN(v.getTime()))return "";return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,"0")}-${String(v.getDate()).padStart(2,"0")}`;}const s=String(v||"").trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const d=new Date(s);return Number.isNaN(d.getTime())?"":`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function hrScheduleSessionName(item){
   const explicit=String(item?.namaSesi||item?.sessionName||item?.sessionLabel||"").trim();
   if(explicit)return explicit;
@@ -29,9 +29,10 @@ function hrScheduleFormatDate(value){
   return d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
 }
 function hrScheduleNotify(msg){const el=$("scheduleMessage");if(el)el.textContent=msg||"";}
-async function hrScheduleLoad(){if(!hrScheduleCanRead())return;try{const [s,p]=await Promise.all([hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULES,{idToken:HR_STATE.idToken}),hrApiRequest(HR_CONFIG.ACTIONS.PARTICIPANTS,{idToken:HR_STATE.idToken})]);if(!s.ok)throw new Error(s.msg||s.error||"Gagal memuat jadwal.");if(!p.ok)throw new Error(p.msg||p.error||"Gagal memuat peserta.");HR_SCHEDULE_STATE.items=Array.isArray(s.data)?s.data:[];HR_SCHEDULE_STATE.participants=Array.isArray(p.data)?p.data:[];hrScheduleRender();}catch(e){hrScheduleNotify(e.message);}}
+async function hrScheduleLoad(){if(!hrScheduleCanRead())return;try{const [s,p]=await Promise.all([hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULES,{idToken:HR_STATE.idToken}),hrApiRequest(HR_CONFIG.ACTIONS.PARTICIPANTS,{idToken:HR_STATE.idToken})]);if(!s.ok)throw new Error(s.msg||s.error||"Gagal memuat jadwal.");if(!p.ok)throw new Error(p.msg||p.error||"Gagal memuat peserta.");HR_SCHEDULE_STATE.items=Array.isArray(s.data)?s.data:[];HR_SCHEDULE_STATE.participants=Array.isArray(p.data)?p.data:[];const dated=HR_SCHEDULE_STATE.items.map(x=>hrScheduleDateKey(x.tanggalTes)).filter(Boolean).sort();if(dated.length){const latest=new Date(`${dated[dated.length-1]}T12:00:00`);HR_SCHEDULE_STATE.month=new Date(latest.getFullYear(),latest.getMonth(),1);}hrScheduleRender();}catch(e){hrScheduleNotify(e.message);}}
 
 function hrScheduleRender() {
+  hrScheduleRenderCalendar();
   hrScheduleRenderList();
 
   const canWrite = hrScheduleCanWrite();
@@ -114,26 +115,28 @@ function hrScheduleRenderCalendar(){
   label.textContent=m.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
   const first=new Date(y,mo,1),start=new Date(y,mo,1-((first.getDay()+6)%7));
   const today=hrScheduleDateKey(new Date());
-  const dateStates=new Map();
+  const completedDates=new Set();
   HR_SCHEDULE_STATE.items.forEach(item=>{
     const key=hrScheduleDateKey(item.tanggalTes);
-    if(key)dateStates.set(key,hrScheduleIsCompleted(item)?"past":"upcoming");
+    if(key&&hrScheduleIsCompleted(item))completedDates.add(key);
   });
   let out="";
-  for(let i=0;i<42;i++){
+  const end42=new Date(start);end42.setDate(start.getDate()+41);
+  const totalDays=(today&&new Date(`${today}T12:00:00`)>end42)?49:42;
+  for(let i=0;i<totalDays;i++){
     const d=new Date(start);d.setDate(start.getDate()+i);
-    const key=hrScheduleDateKey(d),state=dateStates.get(key);
+    const key=hrScheduleDateKey(d),completed=completedDates.has(key);
     const cls=[
       d.getMonth()!==mo?"is-outside":"",
       key===today?"is-today":"",
-      state==="past"?"has-past-schedule":"",
-      state==="upcoming"?"has-upcoming-schedule":"",
+      completed?"has-past-schedule":"",
       key===HR_SCHEDULE_STATE.selectedDate?"is-selected":""
     ].filter(Boolean).join(" ");
-    out+=`<button type="button" class="schedule-day ${cls}" data-schedule-date="${key}" aria-label="${key}${state?`, jadwal ${state==="past"?"sudah lewat":"mendatang"}`:""}">${d.getDate()}</button>`;
+    out+=`<button type="button" class="schedule-day ${cls}" data-schedule-date="${key}" aria-label="${key}${completed?", sesi terlaksana":""}${key===today?", hari ini":""}">${d.getDate()}</button>`;
   }
   host.innerHTML=out;
 }
+
 function hrScheduleRenderList(){
   const host=$("scheduleList"),count=$("scheduleCount"),label=$("scheduleSelectedDate");
   if(!host)return;
@@ -154,7 +157,7 @@ function hrScheduleRenderList(){
     const active=String(x.scheduleId)===String(HR_SCHEDULE_STATE.selectedScheduleId);
     return `<article class="schedule-item-row ${active?"is-active":""}">
       <button type="button" class="schedule-item-select" data-schedule-id="${hrEscape(x.scheduleId)}" aria-pressed="${active}">
-        <span><b>${hrEscape(hrScheduleSessionName(x))}</b><small>${hrEscape(x.totalPeserta||0)} peserta · ${hrEscape(hrScheduleFormatDate(x.tanggalTes))}</small></span>
+        <span><b>${hrEscape(hrScheduleSessionName(x))}</b><small>${hrEscape(x.totalPeserta||0)} peserta${hrScheduleIsCompleted(x)&&hrScheduleDateKey(x.tanggalTes)?` · ${hrEscape(hrScheduleFormatDate(x.tanggalTes))}`:""}</small></span>
         <span class="schedule-status">${hrEscape(hrScheduleStatusLabel(x.status))}</span>
       </button>
       <button type="button" class="schedule-item-view" data-view-schedule="${hrEscape(x.scheduleId)}" aria-label="Lihat detail ${hrEscape(hrScheduleSessionName(x))}" title="Lihat detail sesi">
@@ -753,6 +756,9 @@ async function hrScheduleRemoveParticipant(detailId){
 }
 
 function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
+  on("btnSchedulePrev","click",()=>{HR_SCHEDULE_STATE.month=new Date(HR_SCHEDULE_STATE.month.getFullYear(),HR_SCHEDULE_STATE.month.getMonth()-1,1);hrScheduleRenderCalendar();});
+  on("btnScheduleNext","click",()=>{HR_SCHEDULE_STATE.month=new Date(HR_SCHEDULE_STATE.month.getFullYear(),HR_SCHEDULE_STATE.month.getMonth()+1,1);hrScheduleRenderCalendar();});
+  on("scheduleCalendarDays","click",e=>{const day=e.target.closest("[data-schedule-date]");if(!day)return;const key=day.dataset.scheduleDate;HR_SCHEDULE_STATE.selectedDate=HR_SCHEDULE_STATE.selectedDate===key?null:key;hrScheduleRenderCalendar();hrScheduleRenderList();});
   document.addEventListener("keydown",e=>{
     if(e.key==="Escape"){
       const createModal=$("scheduleCreateModal");
