@@ -581,8 +581,25 @@ function hrAppInit() {
   console.info("HR Dashboard V2 initialized.");
 
   /*
-   * Authentication module will provide
-   * hrInitAuth() in hr-auth.js.
+   * Bind synchronous UI events once the DOM is ready.
+   * Previously these functions existed but were never called,
+   * so Logout and the report download button had no click handler.
+   */
+
+  if (typeof hrBindAuthEvents === "function") {
+    hrBindAuthEvents();
+  } else {
+    console.error("hrBindAuthEvents() tidak tersedia.");
+  }
+
+  if (typeof hrBindReportEvents === "function") {
+    hrBindReportEvents();
+  } else {
+    console.error("hrBindReportEvents() tidak tersedia.");
+  }
+
+  /*
+   * Initialize Google Identity Services after event binding.
    */
 
   if (typeof hrInitAuth === "function") {
