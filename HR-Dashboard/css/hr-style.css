@@ -1381,3 +1381,55 @@ select:focus-visible {
     min-height: 38px;
   }
 }
+
+/* =========================================
+   CONSISTENT ACTION CARD LAYOUT
+========================================= */
+
+.report-actions,
+.admin-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+.report-actions,
+.admin-action-card {
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 84px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 22px;
+}
+
+.report-description,
+.admin-action-card > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.report-description p,
+.admin-action-card p {
+  margin-bottom: 0;
+}
+
+.report-actions button,
+.admin-action-card button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+  .report-actions,
+  .admin-action-card {
+    gap: 14px;
+    padding: 16px;
+  }
+}
