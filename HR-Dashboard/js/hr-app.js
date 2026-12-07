@@ -54,7 +54,11 @@ const HR_CONFIG = Object.freeze({
   DATA: "hrData",
   CORRECTION_CHECK: "correctionCheck",
   CORRECTION: "correction",
-  RETAKE: "retake"
+  RETAKE: "retake",
+  SCHEDULES: "hrSchedules",
+  PARTICIPANTS: "hrParticipants",
+  SCHEDULE_DATA: "hrScheduleData",
+  CREATE_SCHEDULE: "hrCreateSchedule"
 }
 
 });
