@@ -504,69 +504,270 @@ function hrShowLogin() {
 }
 
 
+
 /* =========================================================
-   12. LOGOUT
+   12. LOGOUT — CUSTOM CENTER MODAL
 ========================================================= */
 
 function hrLogout() {
 
-  const confirmed = window.confirm(
-    "Apakah kamu yakin ingin keluar dari HR Dashboard?"
-  );
+  // Prevent multiple dialogs.
+  if (document.getElementById("hrLogoutModal")) return;
 
-  if (!confirmed) return;
+  // Inject modal styles once.
+  if (!document.getElementById("hrLogoutModalStyle")) {
 
-  /*
-   * Clear application state.
-   */
+    const style = document.createElement("style");
+    style.id = "hrLogoutModalStyle";
 
-  hrResetState();
+    style.textContent = `
+      #hrLogoutModal {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(3, 8, 18, .78);
+        backdrop-filter: blur(5px);
+        animation: hrLogoutFade .2s ease;
+      }
 
-  /*
-   * Reset Google automatic account selection.
-   */
+      #hrLogoutModal .hr-logout-card {
+        width: 100%;
+        max-width: 410px;
+        padding: 30px;
+        border: 1px solid rgba(212,168,67,.35);
+        border-radius: 18px;
+        background: #172338;
+        color: #f8fafc;
+        text-align: center;
+        box-shadow: 0 25px 70px rgba(0,0,0,.45);
+        animation: hrLogoutPop .25s ease;
+      }
 
-  if (
-    window.google &&
-    google.accounts &&
-    google.accounts.id
-  ) {
+      #hrLogoutModal .hr-logout-icon {
+        width: 58px;
+        height: 58px;
+        margin: 0 auto 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: rgba(212,168,67,.13);
+        color: #d4a843;
+        font-size: 26px;
+      }
 
-    google.accounts.id.disableAutoSelect();
+      #hrLogoutModal h3 {
+        margin: 0 0 10px;
+        font-size: 21px;
+        color: #ffffff;
+      }
 
+      #hrLogoutModal p {
+        margin: 0 0 25px;
+        color: #a9b8cc;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+
+      #hrLogoutModal .hr-logout-actions {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+      }
+
+      #hrLogoutModal button {
+        min-width: 125px;
+        padding: 12px 18px;
+        border: 0;
+        border-radius: 9px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 600;
+        transition: .2s ease;
+      }
+
+      #hrLogoutModal .hr-logout-cancel {
+        background: #293b55;
+        color: #ffffff;
+      }
+
+      #hrLogoutModal .hr-logout-confirm {
+        background: #b85c50;
+        color: #ffffff;
+      }
+
+      #hrLogoutModal button:hover {
+        filter: brightness(1.12);
+        transform: translateY(-1px);
+      }
+
+      #hrLogoutModal button:focus-visible {
+        outline: 3px solid #d4a843;
+        outline-offset: 3px;
+      }
+
+      @keyframes hrLogoutFade {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+
+      @keyframes hrLogoutPop {
+        from {
+          opacity: 0;
+          transform: translateY(12px) scale(.97);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      @media (max-width: 480px) {
+        #hrLogoutModal .hr-logout-card {
+          padding: 24px 18px;
+        }
+
+        #hrLogoutModal .hr-logout-actions {
+          flex-direction: column-reverse;
+        }
+
+        #hrLogoutModal button {
+          width: 100%;
+        }
+      }
+    `;
+
+    document.head.appendChild(style);
   }
 
-  /*
-   * Reset interface.
-   */
+  // Create modal.
+  const modal = document.createElement("div");
+  modal.id = "hrLogoutModal";
+  modal.setAttribute("role", "presentation");
 
-  hrShowLogin();
+  const card = document.createElement("div");
+  card.className = "hr-logout-card";
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-modal", "true");
+  card.setAttribute("aria-labelledby", "hrLogoutTitle");
 
-  hrSetLoginStatus(
-    "Kamu telah keluar dari HR Dashboard.",
-    "info"
-  );
+  const icon = document.createElement("div");
+  icon.className = "hr-logout-icon";
+  icon.textContent = "↪";
 
-  hrNotify(
-    "Logout berhasil.",
-    "success"
-  );
+  const title = document.createElement("h3");
+  title.id = "hrLogoutTitle";
+  title.textContent = "Konfirmasi Keluar";
 
-  /*
-   * Clear search and filter inputs.
-   */
+  const message = document.createElement("p");
+  message.textContent =
+    "Apakah kamu yakin ingin keluar dari HR Dashboard?";
 
-  const search = $("searchInput");
-  const category = $("filterKategori");
-  const date = $("filterTanggal");
+  const actions = document.createElement("div");
+  actions.className = "hr-logout-actions";
 
-  if (search) search.value = "";
-  if (category) category.value = "";
-  if (date) date.value = "";
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.className = "hr-logout-cancel";
+  cancelButton.textContent = "Batal";
+
+  const confirmButton = document.createElement("button");
+  confirmButton.type = "button";
+  confirmButton.className = "hr-logout-confirm";
+  confirmButton.textContent = "Ya, Keluar";
+
+  actions.append(cancelButton, confirmButton);
+  card.append(icon, title, message, actions);
+  modal.appendChild(card);
+  document.body.appendChild(modal);
+
+  const previousOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+
+  function closeModal() {
+    modal.remove();
+    document.body.style.overflow = previousOverflow;
+    document.removeEventListener("keydown", handleKeydown);
+  }
+
+  function handleKeydown(event) {
+    if (event.key === "Escape") {
+      closeModal();
+    }
+
+    if (event.key === "Tab") {
+      event.preventDefault();
+
+      const target =
+        document.activeElement === cancelButton
+          ? confirmButton
+          : cancelButton;
+
+      target.focus();
+    }
+  }
+
+  cancelButton.addEventListener("click", closeModal);
+
+  modal.addEventListener("click", event => {
+    if (event.target === modal) {
+      closeModal();
+    }
+  });
+
+  document.addEventListener("keydown", handleKeydown);
+
+  confirmButton.addEventListener("click", () => {
+
+    confirmButton.disabled = true;
+    confirmButton.textContent = "Memproses...";
+
+    closeModal();
+
+    // Clear application state.
+    hrResetState();
+
+    // Reset Google automatic account selection.
+    if (
+      window.google &&
+      google.accounts &&
+      google.accounts.id
+    ) {
+      google.accounts.id.disableAutoSelect();
+    }
+
+    // Return to login screen.
+    hrShowLogin();
+
+    hrSetLoginStatus(
+      "Kamu telah keluar dari HR Dashboard.",
+      "info"
+    );
+
+    hrNotify(
+      "Logout berhasil.",
+      "success"
+    );
+
+    // Clear search and filter inputs.
+    const search = $("searchInput");
+    const category = $("filterKategori");
+    const date = $("filterTanggal");
+
+    if (search) search.value = "";
+    if (category) category.value = "";
+    if (date) date.value = "";
+
+  });
+
+  // Focus the safe action initially.
+  cancelButton.focus();
 
 }
-
-
 /* =========================================================
    13. AUTHENTICATION EVENT LISTENERS
 ========================================================= */
