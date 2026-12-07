@@ -1502,3 +1502,127 @@ html[data-hr-mode="KRT"] .section-eyebrow { color:#d6a15b; }
 html[data-hr-mode="PST"] { --primary:#3b82f6; --primary-hover:#2563eb; --primary-soft:rgba(59,130,246,.14); }
 @media(max-width:760px){ .page-intro { align-items:flex-start; flex-direction:column; gap:14px; } .page-intro-actions { width:100%; justify-content:space-between; gap:10px; } .participant-mode-switch { flex:1; } .mode-switch-label { display:none; } .mode-switch-btn { flex:1; justify-content:center; padding:0 8px; font-size:10px; } }
 @media(max-width:420px){ .page-intro-actions { align-items:flex-start; flex-direction:column; } .participant-mode-switch { width:100%; } }
+
+
+/* =========================================================
+   KRT — FULL WARM BROWN / AMBER THEME
+   Applies to the complete dashboard, not only the switch.
+   PST palette remains unchanged.
+========================================================= */
+html[data-hr-mode="KRT"] {
+  color-scheme: dark;
+
+  --bg: #17110d;
+  --bg-secondary: #211810;
+
+  --surface: #2b2017;
+  --surface-hover: #38291d;
+  --surface-soft: #443222;
+
+  --border: #59432f;
+  --border-light: #70563a;
+
+  --text: #f7efe5;
+  --text-secondary: #ddcbb6;
+  --muted: #b49b80;
+
+  --primary: #c47b36;
+  --primary-hover: #a85f25;
+  --primary-soft: rgba(196, 123, 54, 0.18);
+
+  --gold: #e0b35e;
+  --gold-soft: rgba(224, 179, 94, 0.17);
+
+  --shadow: 0 12px 35px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 25px 70px rgba(0, 0, 0, 0.46);
+}
+
+html[data-hr-mode="KRT"] body {
+  background:
+    radial-gradient(circle at 15% 0%, rgba(196, 123, 54, 0.16), transparent 34%),
+    radial-gradient(circle at 88% 18%, rgba(139, 83, 35, 0.10), transparent 30%),
+    var(--bg);
+}
+
+/* Header and major dashboard surfaces */
+html[data-hr-mode="KRT"] .dashboard-header {
+  background: rgba(43, 31, 21, 0.96);
+  border-bottom-color: var(--border);
+}
+
+html[data-hr-mode="KRT"] .summary-card {
+  background: linear-gradient(145deg, var(--surface), #21170f);
+  border-color: var(--border);
+}
+
+html[data-hr-mode="KRT"] .schedule-panel,
+html[data-hr-mode="KRT"] .schedule-calendar-card,
+html[data-hr-mode="KRT"] .schedule-list-card,
+html[data-hr-mode="KRT"] .schedule-tools-panel,
+html[data-hr-mode="KRT"] .table-container,
+html[data-hr-mode="KRT"] .filter-panel,
+html[data-hr-mode="KRT"] .participant-table-wrap {
+  background-color: var(--bg-secondary);
+  border-color: var(--border);
+}
+
+html[data-hr-mode="KRT"] .schedule-tool-card,
+html[data-hr-mode="KRT"] .schedule-item,
+html[data-hr-mode="KRT"] .schedule-list-item,
+html[data-hr-mode="KRT"] .schedule-day,
+html[data-hr-mode="KRT"] .calendar-day {
+  background-color: var(--surface);
+  border-color: var(--border);
+}
+
+html[data-hr-mode="KRT"] .schedule-tools-icon,
+html[data-hr-mode="KRT"] .summary-icon {
+  background: var(--primary-soft);
+  color: #efbd7d;
+}
+
+html[data-hr-mode="KRT"] .section-eyebrow,
+html[data-hr-mode="KRT"] .login-subtitle {
+  color: #e4ad68;
+}
+
+html[data-hr-mode="KRT"] .btn-primary,
+html[data-hr-mode="KRT"] .btn-submit,
+html[data-hr-mode="KRT"] .schedule-day.is-selected,
+html[data-hr-mode="KRT"] .calendar-day.is-selected {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fffaf4;
+}
+
+html[data-hr-mode="KRT"] .mode-switch-btn.is-active[data-mode="KRT"],
+html[data-hr-mode="KRT"] .mode-switch-btn#btnModeKRT.is-active {
+  background: #a96524;
+  color: #fff;
+}
+
+html[data-hr-mode="KRT"] .mode-switch-btn#btnModePST {
+  color: var(--text-secondary);
+}
+
+html[data-hr-mode="KRT"] .summary-progress-track {
+  background: #4a3523;
+}
+
+html[data-hr-mode="KRT"] input,
+html[data-hr-mode="KRT"] select,
+html[data-hr-mode="KRT"] textarea {
+  background-color: #241a12;
+  border-color: var(--border);
+  color: var(--text);
+}
+
+html[data-hr-mode="KRT"] .table th {
+  background: #382719;
+}
+
+html[data-hr-mode="KRT"] .table tr:hover,
+html[data-hr-mode="KRT"] .participant-table tr:hover {
+  background: rgba(196, 123, 54, 0.08);
+}
+
