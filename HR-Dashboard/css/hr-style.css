@@ -1734,3 +1734,56 @@ html[data-hr-mode="KRT"] .participant-table tr:hover {
 .schedule-main-column { width:100%; min-width:0; }
 .schedule-dashboard-layout { grid-template-columns:minmax(0,1fr) minmax(280px,340px); }
 @media(max-width:900px){.schedule-dashboard-layout{grid-template-columns:1fr;}}
+
+
+/* CFIT3B FIX: KPI icon anchored top-right, title top-left */
+.summary-card { position: relative; }
+.summary-card-label {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  position: relative;
+  min-height: 38px;
+  padding-right: 48px;
+  text-align: left !important;
+}
+.summary-card-label > span:first-child {
+  display: block;
+  max-width: calc(100% - 4px);
+  text-align: left !important;
+  line-height: 1.35;
+}
+.summary-card-label .summary-icon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  flex: 0 0 38px;
+  margin: 0;
+}
+.summary-card > strong {
+  display: block;
+  width: 100%;
+  text-align: center !important;
+  margin-top: 12px;
+}
+
+/* Lebarkan area daftar sesi; panel pengelolaan tetap proporsional. */
+.schedule-dashboard-layout {
+  display: grid !important;
+  grid-template-columns: minmax(0, 2fr) minmax(320px, .9fr) !important;
+  gap: 18px;
+  align-items: stretch;
+}
+.schedule-main-column,
+.schedule-main-column .schedule-layout,
+.schedule-main-column .schedule-list-card {
+  width: 100%;
+  min-width: 0;
+}
+.schedule-main-column .schedule-layout {
+  display: block !important;
+}
+.schedule-list { max-height: 460px; }
+@media (max-width: 900px) {
+  .schedule-dashboard-layout { grid-template-columns: minmax(0, 1fr) !important; }
+}
