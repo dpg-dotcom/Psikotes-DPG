@@ -636,3 +636,7 @@
   }
 
 }
+
+
+@media(max-width:900px){.schedule-layout{grid-template-columns:1fr}}
+@media(max-width:600px){.schedule-calendar-card,.schedule-list-card{padding:11px}.schedule-day{min-height:36px}.schedule-detail-head{align-items:flex-start;flex-direction:column}.schedule-modal-container{max-height:95vh}.schedule-modal-actions{align-items:stretch;flex-direction:column}.schedule-modal-actions .btn{width:100%}}
