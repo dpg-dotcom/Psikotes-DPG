@@ -150,7 +150,7 @@ async function hrScheduleOpenDetail(id){
         <div class="schedule-detail-head">
           <div>
             <b id="scheduleDetailTitle">Detail Jadwal</b>
-            <div><small>${hrEscape(r.schedule?.tanggalTes||"")} · ${p.length} peserta</small></div>
+            <div><small>${hrEscape(r.schedule?.namaSesi||r.schedule?.sessionName||"Sesi")} · ${p.length} peserta</small></div>
           </div>
           <div class="schedule-detail-head-actions">
             <span class="schedule-status">${hrEscape(r.schedule?.status||"Draft")}</span>
@@ -357,7 +357,24 @@ function hrScheduleCloseDetail(){
   document.body.classList.remove("schedule-detail-open");
 }
 
-function hrScheduleOpenModal(){if(!hrScheduleCanWrite())return;HR_SCHEDULE_STATE.selectedIds.clear();const modal=$("scheduleCreateModal");if(!modal)return;const date=$("scheduleDateInput");if(date)date.value="";const search=$("scheduleParticipantSearch");if(search)search.value="";hrScheduleRenderParticipantChoices();hrScheduleUpdateSelectedCount();modal.hidden=false;}
+function hrScheduleNextSessionName(){
+  const numbers=HR_SCHEDULE_STATE.items.map(item=>{
+    const name=String(item.namaSesi||item.sessionName||item.sessionLabel||"");
+    const match=name.match(/^sesi\s+(\d+)$/i);
+    return match?Number(match[1]):0;
+  });
+  return `Sesi ${Math.max(0,...numbers)+1}`;
+}
+function hrScheduleOpenModal(){
+  if(!hrScheduleCanWrite())return;
+  HR_SCHEDULE_STATE.selectedIds.clear();
+  const modal=$("scheduleCreateModal");if(!modal)return;
+  const sessionInput=$("scheduleDateInput");
+  if(sessionInput){sessionInput.value=hrScheduleNextSessionName();sessionInput.readOnly=true;sessionInput.setAttribute("aria-readonly","true");}
+  const search=$("scheduleParticipantSearch");if(search)search.value="";
+  hrScheduleRenderParticipantChoices();hrScheduleUpdateSelectedCount();modal.hidden=false;
+  setTimeout(()=>$("scheduleParticipantSearch")?.focus(),0);
+}
 function hrScheduleCloseModal(){const modal=$("scheduleCreateModal");if(modal)modal.hidden=true;}
 function hrScheduleRenderParticipantChoices(){
   hrScheduleEnsureManageTableStyles();
@@ -372,9 +389,9 @@ function hrScheduleRenderParticipantChoices(){
 function hrScheduleUpdateSelectedCount(){const el=$("scheduleSelectedCount");if(el)el.textContent=`${HR_SCHEDULE_STATE.selectedIds.size} peserta dipilih`;}
 async function hrScheduleCreate(){
   if(!hrScheduleCanWrite())throw new Error("Akses membuat jadwal tidak tersedia.");
-  const tanggalTes=String($("scheduleDateInput")?.value||"").trim();
+  const sessionName=hrScheduleNextSessionName();
   const employeeIds=[...HR_SCHEDULE_STATE.selectedIds];
-  if(!tanggalTes)throw new Error("Nama sesi wajib diisi.");
+  
   if(!employeeIds.length)throw new Error("Pilih minimal satu peserta.");
   const btn=$("btnSubmitSchedule");
   const modal=$("scheduleCreateModal");
@@ -395,9 +412,9 @@ async function hrScheduleCreate(){
   }
   if(status){status.className="schedule-create-feedback is-loading";status.textContent="Sedang menyimpan jadwal, mohon tunggu sebentar...";}
   try{
-    const r=await hrApiRequest(HR_CONFIG.ACTIONS.CREATE_SCHEDULE,{idToken:HR_STATE.idToken,sessionName:tanggalTes,employeeIds});
+    const r=await hrApiRequest(HR_CONFIG.ACTIONS.CREATE_SCHEDULE,{idToken:HR_STATE.idToken,sessionName,employeeIds});
     if(!r.ok)throw new Error(r.msg||r.error||"Jadwal gagal disimpan.");
-    HR_SCHEDULE_STATE.selectedDate=tanggalTes;
+    HR_SCHEDULE_STATE.selectedDate=null;
     HR_SCHEDULE_STATE.selectedScheduleId=r.scheduleId||null;
     await hrScheduleLoad();
     if(status){status.className="schedule-create-feedback is-success";status.innerHTML='<span aria-hidden="true">✓</span> Jadwal berhasil disimpan. Detail jadwal akan dibuka...';}
@@ -520,7 +537,7 @@ function hrScheduleOpenManageParticipants(){
     hrScheduleEnsureManageTableStyles();
     const modal=hrScheduleEnsureActionModal();
     $("scheduleActionTitle").textContent="Kelola Peserta";
-    $("scheduleActionSubtitle").textContent=`${HR_SCHEDULE_STATE.currentSchedule.schedule.tanggalTes} · atur peserta pada jadwal ini`;
+    $("scheduleActionSubtitle").textContent=`${HR_SCHEDULE_STATE.currentSchedule.schedule.namaSesi||HR_SCHEDULE_STATE.currentSchedule.schedule.sessionName||"Sesi"} · atur peserta pada sesi ini`;
     const current=HR_SCHEDULE_STATE.currentSchedule.participants||[];
     const currentIds=new Set(current.map(x=>String(x.employeeId)));
     const available=HR_SCHEDULE_STATE.participants.filter(x=>!currentIds.has(String(x.employeeId)));
@@ -704,7 +721,11 @@ async function hrScheduleRemoveParticipant(detailId){
 
 function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
   document.addEventListener("keydown",e=>{
-    if(e.key==="Escape" && !$("scheduleDetail")?.hidden)hrScheduleCloseDetail();
+    if(e.key==="Escape"){
+      const createModal=$("scheduleCreateModal");
+      if(createModal && !createModal.hidden){hrScheduleCloseModal();return;}
+      if(!$("scheduleDetail")?.hidden)hrScheduleCloseDetail();
+    }
   });on("btnAddScheduleParticipant","click",async()=>{
     const id=HR_SCHEDULE_STATE.selectedScheduleId;
     if(!id){hrScheduleNotify("Pilih jadwal terlebih dahulu.");return;}
