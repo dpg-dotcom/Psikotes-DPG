@@ -153,40 +153,175 @@ async function hrScheduleOpenDetail(id){
         </div>
       </section>`;
 
-    if(canWrite){
-      let selectedEmployeeId="";
-      const input=$("scheduleInlineParticipantSearch");
-      const results=$("scheduleInlineParticipantResults");
-      const add=$("btnScheduleInlineAdd");
-      const normalize=value=>String(value||"").toLocaleLowerCase("id-ID").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-      const available=HR_SCHEDULE_STATE.participants.filter(x=>!currentIds.has(String(x.employeeId)));
-      input.addEventListener("input",()=>{
-        selectedEmployeeId="";add.disabled=true;
-        const q=normalize(input.value.trim());
-        if(!q){results.hidden=true;results.innerHTML="";return;}
-        const matches=available.filter(x=>normalize(x.nama).includes(q));
-        results.innerHTML=matches.length?matches.map(x=>x.completed?`<div class="schedule-search-option is-completed" aria-disabled="true"><span class="schedule-search-name">${hrEscape(x.nama)}</span><small>${hrEscape(x.employeeId)} · Sudah tes · Terkunci</small></div>`:`<button type="button" class="schedule-search-option" role="option" data-inline-employee="${hrEscape(x.employeeId)}"><span class="schedule-search-name">${hrEscape(x.nama)}</span><small>${hrEscape(x.employeeId)}</small></button>`).join(""):'<div class="schedule-search-empty">Nama peserta tidak ditemukan.</div>';
-        results.hidden=false;
-      });
-      results.addEventListener("click",e=>{
-        const option=e.target.closest("[data-inline-employee]");if(!option)return;
-        selectedEmployeeId=option.dataset.inlineEmployee;
-        const person=available.find(x=>String(x.employeeId)===selectedEmployeeId);if(!person)return;
-        input.value=person.nama;results.hidden=true;add.disabled=false;
-      });
-      input.addEventListener("keydown",e=>{if(e.key==="Escape")results.hidden=true;if(e.key==="Enter"&&!results.hidden){const first=results.querySelector("[data-inline-employee]");if(first){e.preventDefault();first.click();}}});
-      add.addEventListener("click",async()=>{
-        if(!selectedEmployeeId)return;
-        add.disabled=true;add.textContent="Menambahkan...";
-        try{
-          const result=await hrApiRequest("hrAddScheduleParticipant",{idToken:HR_STATE.idToken,scheduleId:id,employeeId:selectedEmployeeId});
-          if(!result.ok)throw new Error(result.msg||result.error||"Gagal menambahkan peserta.");
-          await hrScheduleLoad();
-          await hrScheduleOpenDetail(id);
-          hrScheduleNotify("Peserta berhasil ditambahkan ke jadwal.");
-        }catch(error){hrScheduleNotify(error.message);add.disabled=false;add.textContent="Tambahkan";}
-      });
+    
+if (canWrite) {
+  let selectedEmployeeId = "";
+
+  const input = $("scheduleInlineParticipantSearch");
+  const results = $("scheduleInlineParticipantResults");
+  const add = $("btnScheduleInlineAdd");
+
+  const normalize = value =>
+    String(value || "")
+      .trim()
+      .toLocaleLowerCase("id-ID")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ");
+
+  const available = HR_SCHEDULE_STATE.participants.filter(
+    x => !currentIds.has(String(x.employeeId))
+  );
+
+  function selectParticipant(person) {
+    selectedEmployeeId = String(person.employeeId);
+    input.value = person.nama;
+    results.hidden = true;
+    results.innerHTML = "";
+    add.disabled = false;
+  }
+
+  input.addEventListener("input", () => {
+    selectedEmployeeId = "";
+    add.disabled = true;
+
+    const query = normalize(input.value);
+
+    if (!query) {
+      results.hidden = true;
+      results.innerHTML = "";
+      return;
     }
+
+    const matches = available.filter(
+      x => normalize(x.nama).includes(query)
+    );
+
+    const exact = matches.filter(
+      x => normalize(x.nama) === query && !x.completed
+    );
+
+    // Nama lengkap yang cocok secara unik dipilih otomatis.
+    if (exact.length === 1) {
+      selectParticipant(exact[0]);
+      return;
+    }
+
+    results.innerHTML = matches.length
+      ? matches.map(person => {
+          if (person.completed) {
+            return `
+              <div class="schedule-search-option is-completed">
+                <span class="schedule-search-name">
+                  ${hrEscape(person.nama)}
+                </span>
+                <small>Sudah tes · Terkunci</small>
+              </div>`;
+          }
+
+          return `
+            <button type="button"
+              class="schedule-search-option"
+              data-inline-employee="${hrEscape(person.employeeId)}">
+              <span class="schedule-search-name">
+                ${hrEscape(person.nama)}
+              </span>
+              <small>${hrEscape(person.employeeId)}</small>
+            </button>`;
+        }).join("")
+      : '<div class="schedule-search-empty">Nama peserta tidak ditemukan di master karyawan.</div>';
+
+    results.hidden = false;
+  });
+
+  results.addEventListener("click", event => {
+    const option = event.target.closest("[data-inline-employee]");
+    if (!option) return;
+
+    const person = available.find(
+      x => String(x.employeeId) === option.dataset.inlineEmployee
+    );
+
+    if (person) selectParticipant(person);
+  });
+
+  input.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      results.hidden = true;
+    }
+
+    if (event.key === "Enter") {
+      event.preventDefault();
+
+      const first = results.querySelector("[data-inline-employee]");
+
+      if (first) {
+        first.click();
+      } else if (!selectedEmployeeId) {
+        const query = normalize(input.value);
+
+        const exact = available.filter(
+          x => normalize(x.nama) === query && !x.completed
+        );
+
+        if (exact.length === 1) {
+          selectParticipant(exact[0]);
+        }
+      }
+    }
+  });
+
+  add.addEventListener("click", async () => {
+    if (!selectedEmployeeId) {
+      hrScheduleNotify(
+        "Pilih nama peserta yang sesuai dengan master karyawan."
+      );
+      return;
+    }
+
+    const employeeId = selectedEmployeeId;
+
+    add.disabled = true;
+    add.textContent = "Menambahkan...";
+
+    try {
+      const response = await hrApiRequest(
+        "hrAddScheduleParticipant",
+        {
+          idToken: HR_STATE.idToken,
+          scheduleId: id,
+          employeeId: employeeId
+        }
+      );
+
+      if (!response || !response.ok) {
+        throw new Error(
+          response?.msg ||
+          response?.error ||
+          "Server gagal menambahkan peserta."
+        );
+      }
+
+      // Ambil ulang data terbaru dari server.
+      await hrScheduleLoad();
+
+      // Buka ulang detail agar tabel menampilkan data terbaru.
+      await hrScheduleOpenDetail(id);
+
+      hrScheduleNotify(
+        "Peserta berhasil ditambahkan ke jadwal."
+      );
+
+    } catch (error) {
+      hrScheduleNotify(
+        error.message || "Gagal menambahkan peserta."
+      );
+
+      add.disabled = false;
+      add.textContent = "Tambahkan";
+    }
+  });
+}
     hrScheduleRenderList();
   }catch(e){hrScheduleNotify(e.message);}
 }
