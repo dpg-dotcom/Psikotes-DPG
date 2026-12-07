@@ -375,12 +375,19 @@ function hrScheduleOpenAddNewParticipant(){
   }catch(e){hrScheduleNotify(e.message);}
 }
 
+let HR_SCHEDULE_CONFIRM_PROMISE = null;
+
 function hrScheduleConfirmRemoveParticipant(){
-  return new Promise(resolve=>{
+  // Pastikan CSS konfirmasi sudah terpasang meskipun tombol Hapus diklik
+  // langsung dari modal Detail Jadwal (tanpa membuka Kelola Peserta).
+  hrScheduleEnsureManageTableStyles();
+  if (HR_SCHEDULE_CONFIRM_PROMISE) return HR_SCHEDULE_CONFIRM_PROMISE;
+
+  HR_SCHEDULE_CONFIRM_PROMISE = new Promise(resolve=>{
     const overlay=document.createElement("div");
     overlay.className="schedule-confirm-overlay";
     overlay.innerHTML=`<section class="schedule-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="scheduleConfirmTitle" aria-describedby="scheduleConfirmText"><h4 id="scheduleConfirmTitle">Hapus peserta dari jadwal?</h4><p id="scheduleConfirmText">Peserta akan dihapus dari jadwal ini. Data master peserta tetap aman dan tidak akan dihapus.</p><div class="schedule-confirm-actions"><button type="button" class="btn btn-outline" data-confirm-remove="no">Batal</button><button type="button" class="btn btn-danger" data-confirm-remove="yes">Ya, Hapus</button></div></section>`;
-    const finish=value=>{overlay.remove();document.removeEventListener("keydown",onKey);resolve(value);};
+    const finish=value=>{overlay.remove();document.removeEventListener("keydown",onKey);HR_SCHEDULE_CONFIRM_PROMISE=null;resolve(value);};
     const onKey=e=>{if(e.key==="Escape")finish(false);};
     overlay.addEventListener("click",e=>{
       if(e.target===overlay)finish(false);
@@ -391,6 +398,7 @@ function hrScheduleConfirmRemoveParticipant(){
     document.body.appendChild(overlay);
     overlay.querySelector('[data-confirm-remove="no"]')?.focus();
   });
+  return HR_SCHEDULE_CONFIRM_PROMISE;
 }
 
 async function hrScheduleRemoveParticipant(detailId){
