@@ -7,7 +7,91 @@ function hrScheduleCanWrite(){return HR_STATE.isAuthenticated&&hrIsAdmin()&&hrHa
 function hrScheduleDateKey(v){const s=String(v||"");if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const d=new Date(v);return Number.isNaN(d.getTime())?"":`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function hrScheduleNotify(msg){const el=$("scheduleMessage");if(el)el.textContent=msg||"";}
 async function hrScheduleLoad(){if(!hrScheduleCanRead())return;try{const [s,p]=await Promise.all([hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULES,{idToken:HR_STATE.idToken}),hrApiRequest(HR_CONFIG.ACTIONS.PARTICIPANTS,{idToken:HR_STATE.idToken})]);if(!s.ok)throw new Error(s.error||"Gagal memuat jadwal.");if(!p.ok)throw new Error(p.error||"Gagal memuat peserta.");HR_SCHEDULE_STATE.items=Array.isArray(s.data)?s.data:[];HR_SCHEDULE_STATE.participants=Array.isArray(p.data)?p.data:[];hrScheduleRender();}catch(e){hrScheduleNotify(e.message);}}
-function hrScheduleRender(){hrScheduleRenderCalendar();hrScheduleRenderList();const canWrite=hrScheduleCanWrite();const admin=$("scheduleAdminActions");if(admin)admin.hidden=!canWrite;const viewerNote=$("scheduleViewerNote");if(viewerNote)viewerNote.hidden=canWrite;const scheduleTotal=$("totalJadwal");if(scheduleTotal)scheduleTotal.textContent=String(HR_SCHEDULE_STATE.items.length);const completed=$("pesertaSudahTes");if(completed)completed.textContent=String(Array.isArray(HR_STATE.peserta)?HR_STATE.peserta.length:0);const totalMaster=HR_SCHEDULE_STATE.participants.length;const pending=$("pesertaBelumTes");if(pending)pending.textContent=String(Math.max(0,totalMaster-(Array.isArray(HR_STATE.peserta)?HR_STATE.peserta.length:0)));}
+
+function hrScheduleRender() {
+  hrScheduleRenderCalendar();
+  hrScheduleRenderList();
+
+  const canWrite = hrScheduleCanWrite();
+
+  const admin = $("scheduleAdminActions");
+  if (admin) admin.hidden = !canWrite;
+
+  const viewerNote = $("scheduleViewerNote");
+  if (viewerNote) viewerNote.hidden = canWrite;
+
+  // Total jadwal
+  const scheduleTotal = $("totalJadwal");
+  if (scheduleTotal) {
+    scheduleTotal.textContent =
+      String(HR_SCHEDULE_STATE.items.length);
+  }
+
+  // Data peserta
+  const completed = Array.isArray(HR_STATE.peserta)
+    ? HR_STATE.peserta.length
+    : 0;
+
+  const totalMaster = HR_SCHEDULE_STATE.participants.length;
+
+  const pending = Math.max(0, totalMaster - completed);
+
+  // Jumlah peserta selesai / total master
+  const totalElement = $("totalPeserta");
+
+  if (totalElement) {
+    totalElement.textContent =
+      `${completed.toLocaleString("id-ID")} / ${totalMaster.toLocaleString("id-ID")}`;
+  }
+
+  // Persentase penyelesaian
+  const percentage = totalMaster > 0
+    ? Math.min(100, (completed / totalMaster) * 100)
+    : 0;
+
+  const percentText = percentage.toLocaleString("id-ID", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
+  const progressText = $("summaryProgressText");
+  if (progressText) {
+    progressText.textContent =
+      `${pending.toLocaleString("id-ID")} peserta belum ujian`;
+  }
+
+  const progressPercent = $("summaryProgressPercent");
+  if (progressPercent) {
+    progressPercent.textContent = `${percentText}%`;
+  }
+
+  const progressBar = $("summaryProgressBar");
+  if (progressBar) {
+    progressBar.style.width = `${percentage}%`;
+  }
+
+  const progressTrack = $("summaryProgressTrack");
+  if (progressTrack) {
+    progressTrack.setAttribute(
+      "aria-valuenow",
+      percentage.toFixed(2)
+    );
+  }
+
+  // Kartu peserta sudah tes
+  const completedElement = $("pesertaSudahTes");
+  if (completedElement) {
+    completedElement.textContent =
+      completed.toLocaleString("id-ID");
+  }
+
+  // Kartu peserta belum tes
+  const pendingElement = $("pesertaBelumTes");
+  if (pendingElement) {
+    pendingElement.textContent =
+      pending.toLocaleString("id-ID");
+  }
+}
 function hrScheduleRenderCalendar(){const host=$("scheduleCalendarDays"),label=$("scheduleMonthLabel");if(!host||!label)return;const m=HR_SCHEDULE_STATE.month,y=m.getFullYear(),mo=m.getMonth();label.textContent=m.toLocaleDateString("id-ID",{month:"long",year:"numeric"});const first=new Date(y,mo,1),start=new Date(y,mo,1-((first.getDay()+6)%7)),today=hrScheduleDateKey(new Date());const dates=new Set(HR_SCHEDULE_STATE.items.map(x=>hrScheduleDateKey(x.tanggalTes)));let out="";for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const key=hrScheduleDateKey(d),cls=[d.getMonth()!==mo?"is-outside":"",key===today?"is-today":"",dates.has(key)?"has-schedule":"",key===HR_SCHEDULE_STATE.selectedDate?"is-selected":""].filter(Boolean).join(" ");out+=`<button type="button" class="schedule-day ${cls}" data-schedule-date="${key}">${d.getDate()}</button>`;}host.innerHTML=out;}
 function hrScheduleRenderList(){const host=$("scheduleList"),count=$("scheduleCount"),label=$("scheduleSelectedDate");if(!host)return;const selected=HR_SCHEDULE_STATE.selectedDate;const rows=HR_SCHEDULE_STATE.items.filter(x=>!selected||hrScheduleDateKey(x.tanggalTes)===selected);if(count)count.textContent=`${rows.length} jadwal`;if(label)label.textContent=selected?new Date(`${selected}T00:00:00`).toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):"Semua Jadwal";host.innerHTML=rows.length?rows.map(x=>`<button type="button" class="schedule-item ${x.scheduleId===HR_SCHEDULE_STATE.selectedScheduleId?"is-active":""}" data-schedule-id="${hrEscape(x.scheduleId)}"><span><b>${hrEscape(x.tanggalTes)}</b><small>${hrEscape(x.totalPeserta||0)} peserta terdaftar</small></span><span class="schedule-status">${hrEscape(x.status||"Draft")}</span></button>`).join(""):'<div class="empty-state">Belum ada jadwal pada tanggal ini.</div>';}
 async function hrScheduleOpenDetail(id){try{const r=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_DATA,{idToken:HR_STATE.idToken,scheduleId:id});if(!r.ok)throw new Error(r.error||"Gagal membuka detail jadwal.");HR_SCHEDULE_STATE.selectedScheduleId=id;const host=$("scheduleDetail");if(!host)return;const p=Array.isArray(r.participants)?r.participants:[];host.hidden=false;host.innerHTML=`<div class="schedule-detail-head"><div><b>Detail Jadwal</b><div><small>${hrEscape(r.schedule?.tanggalTes||"")} · ${p.length} peserta</small></div></div><span class="schedule-status">${hrEscape(r.schedule?.status||"Draft")}</span></div><div class="table-container"><table><thead><tr><th>No.</th><th>Employee ID</th><th>Nama Peserta</th></tr></thead><tbody>${p.length?p.map((x,i)=>`<tr><td>${i+1}</td><td>${hrEscape(x.employeeId)}</td><td>${hrEscape(x.nama)}</td></tr>`).join(""):'<tr><td colspan="3" class="empty-state">Belum ada peserta.</td></tr>'}</tbody></table></div>`;hrScheduleRenderList();}catch(e){hrScheduleNotify(e.message);}}
