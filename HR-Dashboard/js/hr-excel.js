@@ -21,7 +21,7 @@ const HR_EXCEL_CONFIG = Object.freeze({
 
   DETAIL_SHEET: "Detail Jawaban",
 
-  SUMMARY_COLUMNS: 7,
+  SUMMARY_COLUMNS: 6,
 
   ANSWER_COLUMNS: 66,
 
@@ -297,10 +297,13 @@ function hrExcelValidateReport(report) {
 
   }
 
-  const expectedColumns = report.includeDetails
-    ? HR_EXCEL_CONFIG.SUMMARY_COLUMNS +
-      HR_EXCEL_CONFIG.ANSWER_COLUMNS
-    : HR_EXCEL_CONFIG.SUMMARY_COLUMNS;
+  if (report.includeDetails) {
+    throw new Error(
+      "Ekspor detail jawaban tidak digunakan pada format rekap ini."
+    );
+  }
+
+  const expectedColumns = HR_EXCEL_CONFIG.SUMMARY_COLUMNS;
 
   if (report.headers.length !== expectedColumns) {
 
@@ -308,17 +311,6 @@ function hrExcelValidateReport(report) {
       `Jumlah kolom tidak sesuai. ` +
       `Diharapkan ${expectedColumns}, ` +
       `diterima ${report.headers.length}.`
-    );
-
-  }
-
-  if (
-    report.includeDetails &&
-    !hrCanPreviewDetails()
-  ) {
-
-    throw new Error(
-      "Ekspor detail hanya diperbolehkan untuk HR Admin."
     );
 
   }
@@ -938,9 +930,7 @@ function hrExcelGenerateFileName(report) {
     date.getDate()
   ).padStart(2, "0");
 
-  const type = report.includeDetails
-    ? "Detail_Jawaban"
-    : "Rekap_Hasil";
+  const type = "Rekap_Hasil";
 
   return (
     `Laporan_CFIT3B_${type}_${year}${month}${day}.xlsx`
