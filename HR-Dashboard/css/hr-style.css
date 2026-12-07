@@ -1787,3 +1787,23 @@ html[data-hr-mode="KRT"] .participant-table tr:hover {
 @media (max-width: 900px) {
   .schedule-dashboard-layout { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+
+/* CFIT3B: sesi dan kalender berdampingan, daftar sesi mendapat ruang lebih luas */
+.schedule-main-column .schedule-layout {
+  display: grid !important;
+  grid-template-columns: minmax(220px, .72fr) minmax(0, 1.28fr) !important;
+  gap: 16px !important;
+  align-items: stretch;
+}
+.schedule-main-column .schedule-calendar-card,
+.schedule-main-column .schedule-list-card { min-width: 0; width: 100%; }
+.schedule-main-column .schedule-list-card { padding: 17px 19px; }
+.schedule-list { max-height: 520px; }
+.schedule-item-row { min-width: 0; }
+.schedule-item-select { min-width: 0; }
+.schedule-item-select > span:first-child { min-width: 0; }
+.schedule-item-select b { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .schedule-main-column .schedule-layout { grid-template-columns: minmax(0,1fr) !important; }
+}
