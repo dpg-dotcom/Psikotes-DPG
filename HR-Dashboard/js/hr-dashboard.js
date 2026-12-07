@@ -1,4 +1,3 @@
-
 /* =========================================================
    HR DASHBOARD V2
    PARTICIPANT DASHBOARD MODULEfunction hrSelectAnswerCorrection
@@ -529,7 +528,18 @@ function hrApplyDashboardFilters() {
 
   }
 
-  const filtered = HR_STATE.peserta.filter(row => {
+  const typeHeader = ["Jenis Peserta", "Jenis", "Tipe Peserta"].find(name =>
+    HR_STATE.headers.includes(name)
+  );
+  const activeMode = hrGetParticipantMode();
+  const sourceData = typeHeader
+    ? HR_STATE.peserta.filter(row =>
+        String(row[HR_STATE.headers.indexOf(typeHeader)] || "")
+          .trim().toUpperCase().includes(activeMode)
+      )
+    : HR_STATE.peserta;
+
+  const filtered = sourceData.filter(row => {
 
     const name = String(
       row[nameIndex] || ""
@@ -1807,7 +1817,65 @@ function hrHandleDashboardVisibility() {
 
 
 /* =========================================================
-   17. EVENT LISTENERS
+   17. PST / KRT MODE SWITCH
+   Visual mode only. Dataset separation is applied only when
+   the API response supplies a participant-type column.
+========================================================= */
+
+function hrGetParticipantMode() {
+  return document.documentElement.dataset.hrMode === "KRT" ? "KRT" : "PST";
+}
+
+function hrSetParticipantMode(mode) {
+  const nextMode = mode === "KRT" ? "KRT" : "PST";
+  document.documentElement.dataset.hrMode = nextMode;
+
+  const pst = $("btnModePST");
+  const krt = $("btnModeKRT");
+  if (pst) {
+    pst.classList.toggle("is-active", nextMode === "PST");
+    pst.setAttribute("aria-pressed", String(nextMode === "PST"));
+  }
+  if (krt) {
+    krt.classList.toggle("is-active", nextMode === "KRT");
+    krt.setAttribute("aria-pressed", String(nextMode === "KRT"));
+  }
+
+  try { localStorage.setItem("cfit3b_hr_participant_mode", nextMode); } catch (_) {}
+
+  const heading = document.querySelector(".page-intro h2");
+  if (heading) heading.textContent = nextMode === "PST"
+    ? "Hasil Psikotes Karyawan (PST)"
+    : "Hasil Psikotes Rekrutmen (KRT)";
+
+  // Filter by participant type only if the backend actually provides it.
+  const typeHeader = ["Jenis Peserta", "Jenis", "Tipe Peserta"].find(name =>
+    HR_STATE.headers.includes(name)
+  );
+  if (typeHeader && Array.isArray(HR_STATE.peserta)) {
+    const idx = HR_STATE.headers.indexOf(typeHeader);
+    const filteredByType = HR_STATE.peserta.filter(row =>
+      String(row[idx] || "").trim().toUpperCase().includes(nextMode)
+    );
+    HR_STATE.modeFilteredPeserta = filteredByType;
+    hrApplyDashboardFilters();
+  } else {
+    // Do not hide or misclassify results when source data has no type field.
+    HR_STATE.modeFilteredPeserta = null;
+  }
+}
+
+function hrBindParticipantModeSwitch() {
+  $("btnModePST")?.addEventListener("click", () => hrSetParticipantMode("PST"));
+  $("btnModeKRT")?.addEventListener("click", () => hrSetParticipantMode("KRT"));
+  let initial = "PST";
+  try { initial = localStorage.getItem("cfit3b_hr_participant_mode") || "PST"; } catch (_) {}
+  hrSetParticipantMode(initial);
+}
+
+
+/* =========================================================
+   18. EVENT LISTENERS
 ========================================================= */
 
 function hrBindDashboardEvents() {
@@ -1951,6 +2019,7 @@ function hrDashboardModuleCheck() {
 
 }
 document.addEventListener("DOMContentLoaded", () => {
+  hrBindParticipantModeSwitch();
   hrBindDashboardEvents();
   hrStartDashboardAutoRefresh();
 
