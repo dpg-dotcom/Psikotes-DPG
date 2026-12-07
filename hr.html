@@ -418,6 +418,114 @@ body.schedule-detail-open {
   }
 }
 
+
+
+/* Pencarian peserta: dropdown live-search yang rapi */
+.schedule-picker-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: start !important;
+  gap: 10px !important;
+  margin: 9px 0 20px !important;
+}
+
+.schedule-search-wrap {
+  position: relative !important;
+  min-width: 0 !important;
+}
+
+#scheduleAddExistingSearch {
+  width: 100% !important;
+  min-height: 42px !important;
+  box-sizing: border-box !important;
+  padding: 10px 13px !important;
+  border: 1px solid rgba(126, 157, 196, .35) !important;
+  border-radius: 10px !important;
+  outline: none !important;
+  color: #edf4ff !important;
+  background: #0e1a2b !important;
+  font: inherit !important;
+}
+
+#scheduleAddExistingSearch:focus {
+  border-color: #5794f5 !important;
+  box-shadow: 0 0 0 3px rgba(67, 132, 232, .16) !important;
+}
+
+#scheduleAddExistingSearch::placeholder {
+  color: #8498b4 !important;
+}
+
+.schedule-search-results {
+  position: absolute !important;
+  top: calc(100% + 6px) !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 20 !important;
+  max-height: 245px !important;
+  overflow-y: auto !important;
+  padding: 5px !important;
+  border: 1px solid rgba(126, 157, 196, .32) !important;
+  border-radius: 11px !important;
+  background: #17263d !important;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .38) !important;
+}
+
+.schedule-search-results[hidden] { display: none !important; }
+
+.schedule-search-option {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 3px !important;
+  width: 100% !important;
+  padding: 9px 11px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  color: #edf4ff !important;
+  text-align: left !important;
+  background: transparent !important;
+  cursor: pointer !important;
+}
+
+.schedule-search-option:hover,
+.schedule-search-option:focus-visible {
+  outline: none !important;
+  background: #263b5a !important;
+}
+
+.schedule-search-name {
+  font-size: 13px !important;
+  font-weight: 650 !important;
+}
+
+.schedule-search-option small {
+  color: #9eb1ca !important;
+  font-size: 11px !important;
+}
+
+.schedule-search-empty {
+  padding: 13px 11px !important;
+  color: #aebdd1 !important;
+  font-size: 12px !important;
+}
+
+.schedule-selected-hint {
+  min-height: 18px !important;
+  margin: 6px 2px 0 !important;
+  color: #9eb1ca !important;
+  font-size: 11px !important;
+}
+
+@media (max-width: 520px) {
+  .schedule-picker-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .schedule-picker-row > .btn {
+    width: 100% !important;
+  }
+}
+
 </style>
 </head>
 
