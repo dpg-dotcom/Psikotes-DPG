@@ -768,9 +768,9 @@ function hrExcelWriteTableData(worksheet, report) {
       };
 
       cell.alignment = {
-        vertical: "middle",
-        horizontal: "left"
-      };
+     vertical: "middle",
+     horizontal: cell.col === 3 ? "left" : "center"
+   };
 
       cell.border = {
         bottom: {
