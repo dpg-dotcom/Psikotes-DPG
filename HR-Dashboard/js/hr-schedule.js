@@ -36,7 +36,7 @@ function hrScheduleRender() {
     const title = tokenButton.querySelector("strong");
     const desc = tokenButton.querySelector("small");
     if (title) title.textContent = "Dapatkan Token";
-    if (desc) desc.textContent = "Terbitkan atau tampilkan token permanen peserta jadwal.";
+    if (desc) desc.textContent = "Terbitkan token untuk peserta dalam sesi.";
     tokenButton.disabled = !canWrite;
     tokenButton.style.opacity = canWrite ? "1" : ".55";
   }
@@ -144,9 +144,9 @@ function hrScheduleRenderList(){
   const host=$("scheduleList"),count=$("scheduleCount"),label=$("scheduleSelectedDate");
   if(!host)return;
   const selected=HR_SCHEDULE_STATE.selectedDate;
-  const rows=HR_SCHEDULE_STATE.items.filter(x=>!selected||hrScheduleDateKey(x.tanggalTes)===selected);
+  const rows=HR_SCHEDULE_STATE.items;
   if(count)count.textContent=`${rows.length} jadwal`;
-  if(label)label.textContent=selected?new Date(`${selected}T00:00:00`).toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):"Semua Jadwal";
+  if(label)label.textContent="Semua Sesi";
   host.innerHTML=rows.length?rows.map(x=>{
     const active=String(x.scheduleId)===String(HR_SCHEDULE_STATE.selectedScheduleId);
     return `<article class="schedule-item-row ${active?"is-active":""}">
@@ -158,7 +158,7 @@ function hrScheduleRenderList(){
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>Lihat</span>
       </button>
     </article>`;
-  }).join(""):'<div class="empty-state">Belum ada jadwal pada tanggal ini.</div>';
+  }).join(""):'<div class="empty-state">Belum ada sesi psikotes.</div>';
 }
 async function hrScheduleOpenDetail(id){
   try{
@@ -386,7 +386,7 @@ function hrScheduleCloseDetail(){
   document.body.classList.remove("schedule-detail-open");
 }
 
-function hrScheduleOpenModal(){if(!hrScheduleCanWrite())return;HR_SCHEDULE_STATE.selectedIds.clear();const modal=$("scheduleCreateModal");if(!modal)return;const date=$("scheduleDateInput");if(date)date.value=HR_SCHEDULE_STATE.selectedDate||hrScheduleDateKey(new Date());const search=$("scheduleParticipantSearch");if(search)search.value="";hrScheduleRenderParticipantChoices();hrScheduleUpdateSelectedCount();modal.hidden=false;}
+function hrScheduleOpenModal(){if(!hrScheduleCanWrite())return;HR_SCHEDULE_STATE.selectedIds.clear();const modal=$("scheduleCreateModal");if(!modal)return;const date=$("scheduleDateInput");if(date)date.value="";const search=$("scheduleParticipantSearch");if(search)search.value="";hrScheduleRenderParticipantChoices();hrScheduleUpdateSelectedCount();modal.hidden=false;}
 function hrScheduleCloseModal(){const modal=$("scheduleCreateModal");if(modal)modal.hidden=true;}
 function hrScheduleRenderParticipantChoices(){
   hrScheduleEnsureManageTableStyles();
@@ -401,9 +401,9 @@ function hrScheduleRenderParticipantChoices(){
 function hrScheduleUpdateSelectedCount(){const el=$("scheduleSelectedCount");if(el)el.textContent=`${HR_SCHEDULE_STATE.selectedIds.size} peserta dipilih`;}
 async function hrScheduleCreate(){
   if(!hrScheduleCanWrite())throw new Error("Akses membuat jadwal tidak tersedia.");
-  const tanggalTes=$("scheduleDateInput")?.value||"";
+  const tanggalTes=String($("scheduleDateInput")?.value||"").trim();
   const employeeIds=[...HR_SCHEDULE_STATE.selectedIds];
-  if(!tanggalTes)throw new Error("Tanggal tes wajib dipilih.");
+  if(!tanggalTes)throw new Error("Nama sesi wajib diisi.");
   if(!employeeIds.length)throw new Error("Pilih minimal satu peserta.");
   const btn=$("btnSubmitSchedule");
   const modal=$("scheduleCreateModal");
@@ -424,7 +424,7 @@ async function hrScheduleCreate(){
   }
   if(status){status.className="schedule-create-feedback is-loading";status.textContent="Sedang menyimpan jadwal, mohon tunggu sebentar...";}
   try{
-    const r=await hrApiRequest(HR_CONFIG.ACTIONS.CREATE_SCHEDULE,{idToken:HR_STATE.idToken,tanggalTes,employeeIds});
+    const r=await hrApiRequest(HR_CONFIG.ACTIONS.CREATE_SCHEDULE,{idToken:HR_STATE.idToken,sessionName:tanggalTes,employeeIds});
     if(!r.ok)throw new Error(r.msg||r.error||"Jadwal gagal disimpan.");
     HR_SCHEDULE_STATE.selectedDate=tanggalTes;
     HR_SCHEDULE_STATE.selectedScheduleId=r.scheduleId||null;
@@ -549,7 +549,7 @@ function hrScheduleOpenManageParticipants(){
     hrScheduleEnsureManageTableStyles();
     const modal=hrScheduleEnsureActionModal();
     $("scheduleActionTitle").textContent="Kelola Peserta";
-    $("scheduleActionSubtitle").textContent=`Jadwal ${HR_SCHEDULE_STATE.currentSchedule.schedule.tanggalTes} · atur peserta pada jadwal ini`;
+    $("scheduleActionSubtitle").textContent=`${HR_SCHEDULE_STATE.currentSchedule.schedule.tanggalTes} · atur peserta pada jadwal ini`;
     const current=HR_SCHEDULE_STATE.currentSchedule.participants||[];
     const currentIds=new Set(current.map(x=>String(x.employeeId)));
     const available=HR_SCHEDULE_STATE.participants.filter(x=>!currentIds.has(String(x.employeeId)));
