@@ -1807,3 +1807,51 @@ html[data-hr-mode="KRT"] .participant-table tr:hover {
 @media (max-width: 760px) {
   .schedule-main-column .schedule-layout { grid-template-columns: minmax(0,1fr) !important; }
 }
+
+
+/* CFIT3B FIX v2: pulihkan kalender dan berikan lebar yang benar untuk daftar sesi */
+#scheduleSection .schedule-dashboard-layout {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(290px, 350px) !important;
+  gap: 18px !important;
+  align-items: stretch !important;
+}
+#scheduleSection .schedule-main-column {
+  display: block !important;
+  grid-column: 1 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+#scheduleSection .schedule-main-column .schedule-layout {
+  display: grid !important;
+  grid-template-columns: minmax(250px, .78fr) minmax(0, 1.22fr) !important;
+  gap: 16px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  align-items: stretch !important;
+}
+#scheduleSection .schedule-calendar-card,
+#scheduleSection .schedule-list-card {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+}
+#scheduleSection .schedule-calendar-card { min-height: 330px; }
+#scheduleSection .schedule-list-card { min-height: 330px; }
+#scheduleSection .schedule-list { width: 100%; min-width: 0; max-height: 520px; overflow-y: auto; }
+#scheduleSection .schedule-item-row { width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr) 58px; }
+#scheduleSection .schedule-item-select { min-width: 0; width: 100%; gap: 10px; }
+#scheduleSection .schedule-item-select > span:first-child { min-width: 0; flex: 1 1 auto; }
+#scheduleSection .schedule-item-select b,
+#scheduleSection .schedule-item-select small { display: block; overflow-wrap: anywhere; }
+#scheduleSection .schedule-item-select .schedule-status { flex: 0 0 auto; white-space: nowrap; }
+#scheduleSection .schedule-tools-panel { grid-column: 2 !important; width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; }
+@media (max-width: 1050px) {
+  #scheduleSection .schedule-dashboard-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  #scheduleSection .schedule-tools-panel { grid-column: 1 !important; }
+}
+@media (max-width: 760px) {
+  #scheduleSection .schedule-main-column .schedule-layout { grid-template-columns: minmax(0, 1fr) !important; }
+}
