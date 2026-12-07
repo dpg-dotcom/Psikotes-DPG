@@ -157,7 +157,7 @@ async function hrLoadDashboardData(options = {}) {
   }
 
   if (HR_DASHBOARD_LOAD_IN_PROGRESS || HR_STATE.isLoading) {
-    return;
+    return false;
   }
 
   HR_DASHBOARD_LOAD_IN_PROGRESS = true;
@@ -217,8 +217,8 @@ async function hrLoadDashboardData(options = {}) {
       HR_STATE.lastDataUpdate = new Date();
 
       hrApplyRoleVisibility();
-
-      return;
+      window.dispatchEvent(new Event("hr:data-loaded"));
+      return true;
 
     }
 
@@ -251,6 +251,7 @@ async function hrLoadDashboardData(options = {}) {
 
     hrApplyRoleVisibility();
     window.dispatchEvent(new Event("hr:data-loaded"));
+    return true;
 
   } catch (error) {
 
@@ -265,6 +266,7 @@ async function hrLoadDashboardData(options = {}) {
       error,
       "Load Dashboard Data"
     );
+    return false;
 
   } finally {
 
@@ -1878,6 +1880,30 @@ function hrBindParticipantModeSwitch() {
    18. EVENT LISTENERS
 ========================================================= */
 
+async function hrRefreshAllDashboardData(button) {
+  if (button?.dataset.busy === "1") return;
+  if (button) {
+    button.dataset.busy = "1";
+    button.disabled = true;
+    button.dataset.originalLabel = button.dataset.originalLabel || button.innerHTML;
+    button.innerHTML = '<span class="hr-refresh-spinner" aria-hidden="true"></span> Memuat...';
+  }
+  try {
+    const ok = await hrLoadDashboardData();
+    if (ok) {
+      // hr:data-loaded memicu pemuatan ulang kalender, jadwal, dan master peserta.
+      hrSetDashboardMessage("Data dashboard dan jadwal berhasil diperbarui.");
+    }
+  } finally {
+    if (button) {
+      button.dataset.busy = "0";
+      button.disabled = false;
+      button.innerHTML = button.dataset.originalLabel || "Muat Ulang";
+    }
+  }
+}
+
+
 function hrBindDashboardEvents() {
 
   const search = $("searchInput");
@@ -1920,7 +1946,7 @@ function hrBindDashboardEvents() {
 
     refresh.addEventListener(
       "click",
-      hrLoadDashboardData
+      () => hrRefreshAllDashboardData(refresh)
     );
 
   }
@@ -1929,7 +1955,7 @@ function hrBindDashboardEvents() {
 
     refreshData.addEventListener(
       "click",
-      hrLoadDashboardData
+      () => hrRefreshAllDashboardData(refreshData)
     );
 
   }
