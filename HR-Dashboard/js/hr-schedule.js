@@ -6,22 +6,20 @@ function hrScheduleCanRead(){return HR_STATE.isAuthenticated&&hrHasPermission("s
 function hrScheduleCanWrite(){return Boolean(HR_STATE.isAuthenticated && HR_STATE.idToken && hrIsAdmin() && hrHasPermission("schedule.write"));}
 function hrScheduleDateKey(v){if(v instanceof Date){if(Number.isNaN(v.getTime()))return "";return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,"0")}-${String(v.getDate()).padStart(2,"0")}`;}const s=String(v||"").trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const d=new Date(s);return Number.isNaN(d.getTime())?"":`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function hrScheduleSessionName(item){
-  // Pertahankan nama sesi eksplisit hanya jika benar-benar berupa label sesi.
-  // Pada data historis lama, field namaSesi kadang berisi Date.toString();
-  // nilai tanggal tersebut bukan judul dan harus diganti dengan Sesi 1, Sesi 2, dst.
-  const explicit=String(item?.namaSesi||item?.sessionName||item?.sessionLabel||"").trim();
-  const looksLikeDate = explicit && (
-    /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s/i.test(explicit) ||
-    /^\d{4}-\d{2}-\d{2}(?:T|\s|$)/.test(explicit) ||
-    /^\d{1,2}[\s/-]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)/i.test(explicit)
-  );
-  if(explicit && !looksLikeDate && /^sesi\s+\d+$/i.test(explicit))return explicit.replace(/^sesi/i,"Sesi");
+  // Nomor sesi dihitung dari urutan tanggal sesi, bukan dari nama lama yang
+  // mungkin tersimpan keliru (mis. dua record sama-sama bernama Sesi 3).
+  // Sesi tanpa tanggal ditempatkan setelah sesi yang memiliki tanggal.
   const ordered=[...HR_SCHEDULE_STATE.items].sort((a,b)=>{
     const da=hrScheduleDateKey(a.tanggalTes),db=hrScheduleDateKey(b.tanggalTes);
-    return da.localeCompare(db)||String(a.scheduleId||"").localeCompare(String(b.scheduleId||""));
+    if(da && db) return da.localeCompare(db)||String(a.scheduleId||"").localeCompare(String(b.scheduleId||""));
+    if(da) return -1;
+    if(db) return 1;
+    const ca=String(a.createdAt||a.dibuatPada||a.created_at||"");
+    const cb=String(b.createdAt||b.dibuatPada||b.created_at||"");
+    return ca.localeCompare(cb)||String(a.scheduleId||"").localeCompare(String(b.scheduleId||""));
   });
   const index=ordered.findIndex(x=>String(x.scheduleId)===String(item?.scheduleId));
-  return `Sesi ${index>=0?index+1:HR_SCHEDULE_STATE.items.length+1}`;
+  return `Sesi ${index>=0?index+1:ordered.length+1}`;
 }
 function hrScheduleStatusLabel(status){
   const value=String(status||"").trim();
