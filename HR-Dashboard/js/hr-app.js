@@ -313,6 +313,12 @@ async function hrApiRequest(action, payload = {}) {
     const elapsedMs = Math.round(performance.now() - startedAt);
     console.info(`[HR API] ${action}: ${elapsedMs} ms`);
 
+    // Server-side profiling is returned as safe, non-sensitive metadata.
+    // This avoids dependence on the Apps Script Executions log UI.
+    if (action === "hrScheduleData" && result && result._perf) {
+      console.info("[HR PERF][SERVER] hrScheduleData", result._perf);
+    }
+
     if (!result || typeof result !== "object") {
       throw new Error("Format respons server tidak valid.");
     }
