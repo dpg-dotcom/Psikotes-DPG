@@ -396,7 +396,7 @@ function hrExcelCreateWorksheet(workbook, report) {
       views: [
         {
           state: "frozen",
-          ySplit: 6,
+          ySplit: 5,
           showGridLines: false
         }
       ],
@@ -561,34 +561,6 @@ function hrExcelWriteTitle(
   };
 
   /*
-   * Export role.
-   */
-
-  worksheet.mergeCells(
-    5,
-    1,
-    5,
-    columnCount
-  );
-
-  worksheet.getCell("A5").value =
-    "Diekspor oleh: " +
-    (report.email || "-") +
-    " | " +
-    hrGetRoleLabel(report.role);
-
-  worksheet.getCell("A5").font = {
-    size: 9,
-    color: {
-      argb: HR_EXCEL_CONFIG.COLORS.MUTED
-    }
-  };
-
-  worksheet.getCell("A5").alignment = {
-    horizontal: "center"
-  };
-
-  /*
    * Optional logo.
    */
 
@@ -669,7 +641,7 @@ function hrExcelSetColumnWidths(worksheet, headers) {
 
 function hrExcelWriteTableHeader(worksheet, headers) {
 
-  const headerRow = worksheet.getRow(6);
+  const headerRow = worksheet.getRow(5);
 
   headerRow.values = headers;
 
@@ -769,7 +741,7 @@ function hrExcelWriteTableData(worksheet, report) {
 
       cell.alignment = {
      vertical: "middle",
-     horizontal: cell.col === 3 ? "left" : "center"
+     horizontal: cell.col === 4 ? "left" : "center"
    };
 
       cell.border = {
@@ -801,12 +773,12 @@ function hrExcelApplyAutoFilter(
   worksheet.autoFilter = {
 
     from: {
-      row: 6,
+      row: 5,
       column: 1
     },
 
     to: {
-      row: 6 + rowCount,
+      row: 5 + rowCount,
       column: columnCount
     }
 
@@ -829,7 +801,7 @@ function hrExcelSetFooter(worksheet, report) {
   worksheet.headerFooter.oddHeader =
     "&C" + report.title;
 
-  worksheet.pageSetup.printTitlesRow = "1:6";
+  worksheet.pageSetup.printTitlesRow = "1:5";
 
 }
 
