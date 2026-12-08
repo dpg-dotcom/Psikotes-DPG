@@ -1,6 +1,6 @@
 "use strict";
 
-const HR_SCHEDULE_STATE={items:[],participants:[],selectedDate:null,selectedScheduleId:null,currentSchedule:null,month:new Date(new Date().getFullYear(),new Date().getMonth(),1),selectedIds:new Set(),sessionFilter:"all"};
+const HR_SCHEDULE_STATE={items:[],participants:[],membershipByEmployeeId:{},selectedDate:null,selectedScheduleId:null,currentSchedule:null,month:new Date(new Date().getFullYear(),new Date().getMonth(),1),selectedIds:new Set(),sessionFilter:"all"};
 
 function hrScheduleCanRead(){return HR_STATE.isAuthenticated&&hrHasPermission("schedule.read")&&HR_STATE.idToken;}
 function hrScheduleCanWrite(){return Boolean(HR_STATE.isAuthenticated && HR_STATE.idToken && hrIsAdmin() && hrHasPermission("schedule.write"));}
@@ -37,7 +37,50 @@ function hrScheduleFormatDate(value){
   return d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
 }
 function hrScheduleNotify(msg){const el=$("scheduleMessage");if(el)el.textContent=msg||"";}
-async function hrScheduleLoad(){if(!hrScheduleCanRead())return;try{const [s,p]=await Promise.all([hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULES,{idToken:HR_STATE.idToken}),hrApiRequest(HR_CONFIG.ACTIONS.PARTICIPANTS,{idToken:HR_STATE.idToken})]);if(!s.ok)throw new Error(s.msg||s.error||"Gagal memuat jadwal.");if(!p.ok)throw new Error(p.msg||p.error||"Gagal memuat peserta.");HR_SCHEDULE_STATE.items=Array.isArray(s.data)?s.data:[];HR_SCHEDULE_STATE.participants=Array.isArray(p.data)?p.data:[];hrScheduleRender();}catch(e){hrScheduleNotify(e.message);}}
+async function hrScheduleLoad(){
+  if(!hrScheduleCanRead())return;
+  try{
+    const [s,p]=await Promise.all([
+      hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULES,{idToken:HR_STATE.idToken}),
+      hrApiRequest(HR_CONFIG.ACTIONS.PARTICIPANTS,{idToken:HR_STATE.idToken})
+    ]);
+    if(!s.ok)throw new Error(s.msg||s.error||"Gagal memuat jadwal.");
+    if(!p.ok)throw new Error(p.msg||p.error||"Gagal memuat peserta.");
+    HR_SCHEDULE_STATE.items=Array.isArray(s.data)?s.data:[];
+    HR_SCHEDULE_STATE.participants=Array.isArray(p.data)?p.data:[];
+    hrScheduleRender();
+    // Ambil relasi peserta-sesi agar peserta yang sudah terdaftar tidak bisa
+    // dipilih lagi ke sesi lain. Data tetap bersumber dari Detail Jadwal API.
+    await hrScheduleLoadMemberships();
+    hrScheduleRenderParticipantChoices();
+  }catch(e){hrScheduleNotify(e.message);}
+}
+async function hrScheduleLoadMemberships(){
+  const memberships={};
+  const sessions=[...HR_SCHEDULE_STATE.items];
+  const results=await Promise.all(sessions.map(async item=>{
+    try{
+      const result=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_DATA,{
+        idToken:HR_STATE.idToken,
+        scheduleId:item.scheduleId
+      });
+      if(!result?.ok)return null;
+      return {item,participants:Array.isArray(result.participants)?result.participants:[]};
+    }catch(_){return null;}
+  }));
+  results.filter(Boolean).forEach(({item,participants})=>{
+    const sessionName=hrScheduleSessionName(item);
+    participants.forEach(person=>{
+      const employeeId=String(person.employeeId||"").trim();
+      if(!employeeId)return;
+      const current=memberships[employeeId];
+      // Jika data ganda ditemukan, pertahankan sesi yang paling awal.
+      if(!current)memberships[employeeId]={sessionName,scheduleId:item.scheduleId,completed:Boolean(person.completed)};
+      else if(person.completed)current.completed=true;
+    });
+  });
+  HR_SCHEDULE_STATE.membershipByEmployeeId=memberships;
+}
 
 function hrScheduleRender() {
   hrScheduleRenderCalendar();
@@ -208,7 +251,7 @@ async function hrScheduleOpenDetail(id){
           <table>
             <thead><tr><th>No.</th><th>Employee ID</th><th>Nama Peserta</th>${canWrite?"<th>Aksi</th>":""}</tr></thead>
             <tbody>
-              ${p.length?p.map((x,i)=>`<tr class="${x.completed?"schedule-participant-completed":""}"><td>${i+1}</td><td>${hrEscape(x.employeeId)}</td><td><span>${hrEscape(x.nama)}</span>${x.completed?'<small class="schedule-completed-label">Sudah tes · nilai tersedia</small>':""}</td>${canWrite?`<td>${x.completed?'<span class="schedule-completed-lock">Terkunci</span>':`<button type="button" class="btn btn-outline" data-remove-schedule-detail="${hrEscape(x.detailId)}">Hapus</button>`}</td>`:""}</tr>`).join(""):`<tr><td colspan="${canWrite?4:3}" class="empty-state">Belum ada peserta.</td></tr>`}
+              ${p.length?p.map((x,i)=>`<tr class="${x.completed?"schedule-participant-completed":""}"><td>${i+1}</td><td>${hrEscape(x.employeeId)}</td><td><span>${hrEscape(x.nama)}</span>${x.completed?`<small class="schedule-completed-label">Sudah tes · ${hrEscape(hrScheduleSessionName(HR_SCHEDULE_STATE.items.find(item=>String(item.scheduleId)===String(id))||r.schedule||{}))} · nilai tersedia</small>`:""}</td>${canWrite?`<td>${x.completed?'<span class="schedule-completed-lock">Terkunci</span>':`<button type="button" class="btn btn-outline" data-remove-schedule-detail="${hrEscape(x.detailId)}">Hapus</button>`}</td>`:""}</tr>`).join(""):`<tr><td colspan="${canWrite?4:3}" class="empty-state">Belum ada peserta.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -419,10 +462,18 @@ function hrScheduleRenderParticipantChoices(){
   const host=$("scheduleParticipantChoices");if(!host)return;
   const q=String($("scheduleParticipantSearch")?.value||"").toLocaleLowerCase("id-ID");
   const rows=HR_SCHEDULE_STATE.participants.filter(p=>`${p.employeeId} ${p.nama}`.toLocaleLowerCase("id-ID").includes(q));
-  host.innerHTML=rows.length?rows.map(p=>p.completed
-    ? `<div class="schedule-participant-option is-completed"><span>${hrEscape(p.nama)}<small>${hrEscape(p.employeeId)} · Sudah tes</small></span><span class="schedule-participant-completed-badge">TERKUNCI</span></div>`
-    : `<label class="schedule-participant-option"><input type="checkbox" value="${hrEscape(p.employeeId)}" ${HR_SCHEDULE_STATE.selectedIds.has(p.employeeId)?"checked":""}><span>${hrEscape(p.nama)}<small>${hrEscape(p.employeeId)}</small></span></label>`
-  ).join(""):'<div class="empty-state">Peserta tidak ditemukan.</div>';
+  host.innerHTML=rows.length?rows.map(p=>{
+    const employeeId=String(p.employeeId||"").trim();
+    const membership=HR_SCHEDULE_STATE.membershipByEmployeeId[employeeId];
+    if(p.completed){
+      const sessionText=membership?.sessionName?` · ${membership.sessionName}`:"";
+      return `<div class="schedule-participant-option is-completed"><span>${hrEscape(p.nama)}<small>${hrEscape(employeeId)} · Sudah tes${hrEscape(sessionText)}</small></span><span class="schedule-participant-completed-badge">TERKUNCI</span></div>`;
+    }
+    if(membership){
+      return `<div class="schedule-participant-option is-registered"><span>${hrEscape(p.nama)}<small>${hrEscape(employeeId)} · Sudah terdaftar pada ${hrEscape(membership.sessionName)}</small></span><span class="schedule-participant-registered-badge">TERDAFTAR</span></div>`;
+    }
+    return `<label class="schedule-participant-option"><input type="checkbox" value="${hrEscape(employeeId)}" ${HR_SCHEDULE_STATE.selectedIds.has(employeeId)?"checked":""}><span>${hrEscape(p.nama)}<small>${hrEscape(employeeId)}</small></span></label>`;
+  }).join(""):'<div class="empty-state">Peserta tidak ditemukan.</div>';
 }
 function hrScheduleUpdateSelectedCount(){const el=$("scheduleSelectedCount");if(el)el.textContent=`${HR_SCHEDULE_STATE.selectedIds.size} peserta dipilih`;}
 async function hrScheduleCreate(){
@@ -519,6 +570,9 @@ function hrScheduleEnsureManageTableStyles(){
     .schedule-confirm-dialog p{margin:0;color:#aebdd1;font-size:13px;line-height:1.55}
     .schedule-confirm-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
     .schedule-confirm-actions button{min-width:104px}
+    .schedule-participant-option.is-registered{background:rgba(59,130,246,.12)!important;border:1px solid rgba(96,165,250,.42)!important;color:#dbeafe!important}
+    .schedule-participant-registered-badge{color:#93c5fd!important;font-size:11px;font-weight:800;letter-spacing:.04em}
+    .schedule-participant-option.is-registered small{color:#bfdbfe!important}
     .schedule-create-feedback{width:100%;box-sizing:border-box;margin:12px 0;padding:11px 13px;border-radius:9px;font-size:13px;line-height:1.45}
     .schedule-create-feedback.is-loading{color:#c6d8f2;background:rgba(59,130,246,.12)}
     .schedule-create-feedback.is-success{color:#86efac;background:rgba(34,197,94,.13)}
