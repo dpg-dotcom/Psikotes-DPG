@@ -629,6 +629,16 @@ function hrScheduleEnsureManageTableStyles(){
     .schedule-token-preview-list{display:grid;gap:8px;margin:16px 0}
     .schedule-token-preview-row{display:flex;justify-content:space-between;gap:12px;padding:11px 12px;border-radius:9px;background:#0f1d30}
     .schedule-token-preview-row small{color:#9fb0c7}
+
+    .standalone-token-selectable{display:flex;align-items:center;justify-content:flex-start!important;gap:12px}
+    .standalone-token-person{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;text-align:left}
+    .standalone-token-person strong,.standalone-token-person small{text-align:left}
+    .standalone-token-person small{color:#9fb0c7}
+    .standalone-token-registered{display:flex;align-items:center;justify-content:flex-start!important;gap:12px;border:1px solid rgba(96,165,250,.38);background:rgba(37,99,235,.16)!important;color:#dbeafe}
+    .standalone-token-lock-mark{color:#60a5fa;font-size:13px;flex:0 0 auto}
+    .standalone-token-registered-note{color:#93c5fd!important}
+    .standalone-token-registered-badge{margin-left:auto;flex:0 0 auto;text-align:right;color:#93c5fd;font-size:11px;font-weight:800;letter-spacing:.04em}
+
     .standalone-token-search{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;box-sizing:border-box;padding:0 14px;margin:14px 0 16px;border:1px solid rgba(130,157,192,.28);border-radius:11px;background:#0f1d30;color:#9fb0c7;transition:border-color .18s ease,box-shadow .18s ease}
     .standalone-token-search:focus-within{border-color:#4b91f5;box-shadow:0 0 0 3px rgba(59,130,246,.16)}
     .standalone-token-search-icon{font-size:23px;line-height:1;color:#8fa9c8}
@@ -851,10 +861,24 @@ async function hrScheduleOpenStandaloneTokenFlow(){
     const rows=(HR_SCHEDULE_STATE.participants||[]).filter(p=>`${p.nama||""} ${p.employeeId||""}`.toLocaleLowerCase("id-ID").includes(q));
     host.innerHTML=rows.length?rows.map(p=>{
       const pid=String(p.participantId||p.idPeserta||p.id||p.employeeId||"");
-      const locked=Boolean(p.completed||String(p.statusTes||"").toLowerCase()==="sudah tes"||p.status==="selesai");
-      return `<label class="schedule-token-preview-row" style="display:flex;align-items:center;gap:12px;justify-content:flex-start;${locked?"opacity:.55":""}">
+      const employeeId=String(p.employeeId||"").trim();
+      const membership=employeeId?HR_SCHEDULE_STATE.membershipByEmployeeId?.[employeeId]:null;
+      const completed=Boolean(p.completed||String(p.statusTes||"").toLowerCase()==="sudah tes"||p.status==="selesai");
+      const locked=completed||Boolean(membership);
+      if(membership){
+        return `<div class="schedule-token-preview-row standalone-token-registered" aria-disabled="true">
+          <span class="standalone-token-lock-mark">●</span>
+          <span class="standalone-token-person">
+            <strong>${hrEscape(p.nama||"Tanpa nama")}</strong>
+            <small>${hrEscape(employeeId||pid)}</small>
+            <small class="standalone-token-registered-note">Sudah terdaftar pada ${hrEscape(membership.sessionName||"sesi lain")}</small>
+          </span>
+          <span class="standalone-token-registered-badge">TERDAFTAR</span>
+        </div>`;
+      }
+      return `<label class="schedule-token-preview-row standalone-token-selectable" style="${completed?"opacity:.55":""}">
         <input type="checkbox" value="${hrEscape(pid)}" ${selected.has(pid)?"checked":""} ${locked?"disabled":""}>
-        <span><strong>${hrEscape(p.nama||"Tanpa nama")}</strong><br><small>${hrEscape(p.employeeId||pid)}${locked?" · Sudah tes":""}</small></span>
+        <span class="standalone-token-person"><strong>${hrEscape(p.nama||"Tanpa nama")}</strong><small>${hrEscape(employeeId||pid)}${completed?" · Sudah tes":""}</small></span>
       </label>`;
     }).join(""):'<div class="empty-state">Peserta tidak ditemukan.</div>';
     count.textContent=`${selected.size} peserta dipilih`;
