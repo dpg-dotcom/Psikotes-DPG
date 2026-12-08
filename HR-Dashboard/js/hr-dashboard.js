@@ -1313,9 +1313,27 @@ function hrRenderParticipantAnswers(detailRow, row) {
   actionButton.type = "button";
   actionButton.className = "btn btn-secondary";
 
-  actionButton.textContent = state.editMode
-    ? "Simpan / Selesai"
-    : "Sunting";
+  if (state.editMode) {
+    actionButton.textContent = "Simpan / Selesai";
+  } else {
+    actionButton.innerHTML =
+      '<svg viewBox="0 0 24 24" width="15" height="15" ' +
+      'fill="none" stroke="currentColor" stroke-width="1.8" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M12 20h9"/>' +
+      '<path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>' +
+      '</svg><span>Edit</span>';
+    Object.assign(actionButton.style, {
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: "8px",
+      marginTop: "14px",
+      minWidth: "92px"
+    });
+    actionButton.setAttribute("aria-label", "Edit jawaban peserta");
+    actionButton.title = "Edit jawaban peserta";
+  }
 
   actionButton.addEventListener("click", () => {
     if (state.editMode) {
@@ -1562,12 +1580,12 @@ function hrShowCorrectionConfirmModal(options = {}) {
     Object.assign(overlay.style, {
       position: "fixed",
       inset: "0",
-      zIndex: "99999",
+      zIndex: "100020",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
       padding: "20px",
-      background: "rgba(15, 23, 42, 0.65)",
+      background: "rgba(15, 23, 42, 0.78)",
       backdropFilter: "blur(4px)"
     });
 
