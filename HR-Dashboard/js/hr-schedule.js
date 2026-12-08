@@ -570,8 +570,9 @@ function hrScheduleEnsureManageTableStyles(){
     .schedule-confirm-dialog p{margin:0;color:#aebdd1;font-size:13px;line-height:1.55}
     .schedule-confirm-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
     .schedule-confirm-actions button{min-width:104px}
-    .schedule-participant-option.is-registered{background:rgba(59,130,246,.12)!important;border:1px solid rgba(96,165,250,.42)!important;color:#dbeafe!important}
-    .schedule-participant-registered-badge{color:#93c5fd!important;font-size:11px;font-weight:800;letter-spacing:.04em}
+    .schedule-participant-option.is-registered{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;background:rgba(59,130,246,.12)!important;border:1px solid rgba(96,165,250,.42)!important;color:#dbeafe!important}
+    .schedule-participant-option.is-registered>span:first-child{min-width:0;flex:1}
+    .schedule-participant-registered-badge{flex:0 0 auto;margin-left:auto;text-align:right;color:#93c5fd!important;font-size:11px;font-weight:800;letter-spacing:.04em}
     .schedule-participant-option.is-registered small{color:#bfdbfe!important}
     .schedule-create-feedback{width:100%;box-sizing:border-box;margin:12px 0;padding:11px 13px;border-radius:9px;font-size:13px;line-height:1.45}
     .schedule-create-feedback.is-loading{color:#c6d8f2;background:rgba(59,130,246,.12)}
@@ -773,6 +774,64 @@ async function hrScheduleOpenAddNewParticipant(){
     }catch(error){message.textContent=error.message;confirm.disabled=false;confirm.textContent="Coba Lagi";}
   };
 }
+
+async function hrScheduleOpenStandaloneTokenFlow(){
+  if(!hrScheduleCanWrite()){hrScheduleNotify("Akun ini tidak memiliki akses menerbitkan token.");return;}
+  let modal=$("standaloneTokenModal");
+  if(!modal){
+    modal=document.createElement("div");modal.id="standaloneTokenModal";modal.className="schedule-token-preview";modal.hidden=true;
+    modal.innerHTML=`<section class="schedule-token-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="standaloneTokenTitle">
+      <h3 id="standaloneTokenTitle">Terbitkan Token Mandiri</h3>
+      <p>Pilih peserta dari database yang terlambat atau baru bergabung. Token diterbitkan tanpa mengacu pada sesi Draft maupun sesi yang sedang berjalan.</p>
+      <input id="standaloneTokenSearch" type="search" placeholder="Cari nama atau Employee ID..." aria-label="Cari peserta">
+      <div id="standaloneTokenParticipants" class="schedule-token-preview-list" style="max-height:360px;overflow:auto"></div>
+      <p id="standaloneTokenCount" role="status">0 peserta dipilih</p>
+      <p id="standaloneTokenMessage" role="status"></p>
+      <div class="schedule-modal-actions"><button type="button" class="btn btn-outline" data-standalone-token-close>Batal</button><button type="button" class="btn btn-primary" id="btnIssueStandaloneTokens">Terbitkan Token</button></div>
+    </section>`;
+    document.body.appendChild(modal);
+    modal.addEventListener("click",e=>{if(e.target.closest("[data-standalone-token-close]"))modal.hidden=true;});
+  }
+  const search=$("standaloneTokenSearch"),host=$("standaloneTokenParticipants"),count=$("standaloneTokenCount"),message=$("standaloneTokenMessage"),issue=$("btnIssueStandaloneTokens");
+  let selected=new Set();
+  const render=()=>{
+    const q=String(search.value||"").toLocaleLowerCase("id-ID");
+    const rows=(HR_SCHEDULE_STATE.participants||[]).filter(p=>`${p.nama||""} ${p.employeeId||""}`.toLocaleLowerCase("id-ID").includes(q));
+    host.innerHTML=rows.length?rows.map(p=>{
+      const pid=String(p.participantId||p.idPeserta||p.id||p.employeeId||"");
+      const locked=Boolean(p.completed||String(p.statusTes||"").toLowerCase()==="sudah tes"||p.status==="selesai");
+      return `<label class="schedule-token-preview-row" style="display:flex;align-items:center;gap:12px;justify-content:flex-start;${locked?"opacity:.55":""}">
+        <input type="checkbox" value="${hrEscape(pid)}" ${selected.has(pid)?"checked":""} ${locked?"disabled":""}>
+        <span><strong>${hrEscape(p.nama||"Tanpa nama")}</strong><br><small>${hrEscape(p.employeeId||pid)}${locked?" · Sudah tes":""}</small></span>
+      </label>`;
+    }).join(""):'<div class="empty-state">Peserta tidak ditemukan.</div>';
+    count.textContent=`${selected.size} peserta dipilih`;
+    issue.disabled=selected.size===0;
+  };
+  host.onchange=e=>{if(e.target.type!=="checkbox")return;e.target.checked?selected.add(e.target.value):selected.delete(e.target.value);count.textContent=`${selected.size} peserta dipilih`;issue.disabled=selected.size===0;};
+  search.value="";search.oninput=render;message.textContent="";render();modal.hidden=false;
+  issue.onclick=async()=>{
+    if(!selected.size)return;
+    issue.disabled=true;issue.textContent="Menerbitkan...";
+    message.textContent="Mengirim permintaan penerbitan token mandiri...";
+    try{
+      const result=await hrApiRequest("hrIssueStandaloneTokens",{
+        idToken:HR_STATE.idToken,
+        participantIds:[...selected]
+      });
+      if(!result?.ok)throw new Error(result?.msg||result?.error||"Backend belum mendukung penerbitan token mandiri.");
+      modal.hidden=true;
+      const ui=hrScheduleEnsureTokenFlow();
+      const issued=Array.isArray(result.items)?result.items:[];
+      $("scheduleTokenScreenSubtitle").textContent=`${issued.length} token mandiri berhasil diterbitkan · ${new Date().toLocaleString("id-ID")}`;
+      $("scheduleTokenScreenGrid").innerHTML=issued.map(x=>`<article class="schedule-token-card"><small>NAMA LENGKAP</small><strong>${hrEscape(x.nama)}</strong><small>KODE TOKEN</small><div class="schedule-token-code">${hrEscape(x.token)}</div></article>`).join("");
+      ui.screen.hidden=false;
+      await hrScheduleLoad();
+    }catch(error){message.textContent=error.message;issue.disabled=false;}
+    finally{issue.textContent="Terbitkan Token";}
+  };
+}
+
 let HR_SCHEDULE_CONFIRM_PROMISE = null;
 
 function hrScheduleConfirmRemoveParticipant(){
@@ -875,17 +934,6 @@ function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
       if(createModal && !createModal.hidden){hrScheduleCloseModal();return;}
       if(!$("scheduleDetail")?.hidden)hrScheduleCloseDetail();
     }
-  });on("btnAddScheduleParticipant","click",async()=>{
-    const id=HR_SCHEDULE_STATE.selectedScheduleId;
-    if(!id){hrScheduleNotify("Pilih jadwal terlebih dahulu.");return;}
-    if(String(HR_SCHEDULE_STATE.currentSchedule?.schedule?.scheduleId||"")!==String(id)){
-      try{
-        const r=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_DATA,{idToken:HR_STATE.idToken,scheduleId:id});
-        if(!r.ok)throw new Error(r.msg||r.error||"Gagal memuat jadwal.");
-        HR_SCHEDULE_STATE.currentSchedule=r;
-      }catch(error){hrScheduleNotify(error.message);return;}
-    }
-    hrScheduleOpenAddNewParticipant();
   });on("scheduleDetail","click",e=>{
   if(e.target.matches("[data-close-schedule-detail]") || e.target===$("scheduleDetail")){
     hrScheduleCloseDetail();
@@ -923,40 +971,7 @@ function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
       const getToken=event.target.closest("#btnAddScheduleParticipant");
       if(getToken){
         event.preventDefault();event.stopPropagation();
-        if(!hrScheduleCanWrite()){hrScheduleNotify("Akun ini tidak memiliki akses mengelola peserta.");return;}
-        let id=HR_SCHEDULE_STATE.selectedScheduleId;
-        if(!id){
-          const candidates=(HR_SCHEDULE_STATE.items||[]).filter(x=>String(x.status||"").toLowerCase()==="draft");
-          if(!candidates.length){hrScheduleNotify("Belum ada jadwal berstatus Draft. Buat atau pilih jadwal Draft terlebih dahulu untuk menerbitkan token.");return;}
-          const chooser=document.createElement("div");
-          chooser.id="scheduleTokenScheduleChooser";
-          chooser.style.cssText="position:fixed;inset:0;z-index:13000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,8,19,.78)";
-          chooser.innerHTML=`<section role="dialog" aria-modal="true" style="width:min(520px,100%);padding:22px;border-radius:16px;background:#17263d;color:#edf4ff;border:1px solid rgba(126,157,196,.3)"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Pilih Jadwal untuk Token</h3><button type="button" class="btn btn-close" data-token-chooser-close>×</button></div><p style="color:#aebdd1;font-size:13px">Pilih sesi Draft yang akan menerima penerbitan token.</p><div style="display:grid;gap:8px">${candidates.map(x=>`<button type="button" class="btn btn-outline" data-token-schedule="${hrEscape(x.scheduleId)}" style="text-align:left;padding:12px">${hrEscape(hrScheduleSessionName(x))} · ${hrEscape(x.totalPeserta||0)} peserta</button>`).join("")}</div></section>`;
-          document.body.appendChild(chooser);
-          chooser.addEventListener("click",async ev=>{
-            if(ev.target===chooser||ev.target.closest("[data-token-chooser-close]")){chooser.remove();return;}
-            const pick=ev.target.closest("[data-token-schedule]");
-            if(!pick)return;
-            id=pick.dataset.tokenSchedule;
-            chooser.remove();
-            HR_SCHEDULE_STATE.selectedScheduleId=id;
-            try{
-              const r=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_DATA,{idToken:HR_STATE.idToken,scheduleId:id});
-              if(!r?.ok)throw new Error(r?.msg||r?.error||"Gagal memuat jadwal.");
-              HR_SCHEDULE_STATE.currentSchedule=r;
-              await hrScheduleOpenAddNewParticipant();
-            }catch(err){hrScheduleNotify(err.message||"Gagal membuka penerbitan token.");}
-          });
-          return;
-        }
-        try{
-          if(String(HR_SCHEDULE_STATE.currentSchedule?.schedule?.scheduleId||"")!==String(id)){
-            const r=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_DATA,{idToken:HR_STATE.idToken,scheduleId:id});
-            if(!r?.ok)throw new Error(r?.msg||r?.error||"Gagal memuat jadwal.");
-            HR_SCHEDULE_STATE.currentSchedule=r;
-          }
-          await hrScheduleOpenAddNewParticipant();
-        }catch(error){hrScheduleNotify(error.message||"Gagal membuka penerbitan token.");}
+        hrScheduleOpenStandaloneTokenFlow();
       }
     },true);
   }
