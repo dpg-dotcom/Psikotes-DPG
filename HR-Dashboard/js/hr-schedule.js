@@ -31,6 +31,17 @@ function hrScheduleIsCompleted(item){
   const status=String(item?.status||"").trim().toLowerCase();
   return /^(final|finalized|selesai|completed|complete|done)$/.test(status);
 }
+
+function hrScheduleGetOngoingSession(){
+  const active=HR_SCHEDULE_STATE.items.filter(item=>{
+    const status=String(item?.status||"").trim().toLowerCase();
+    return /^(berlangsung|sedang berlangsung|aktif|in progress|ongoing|running)$/.test(status);
+  });
+  if(!active.length)return null;
+  active.sort((a,b)=>hrScheduleDateKey(b.tanggalTes).localeCompare(hrScheduleDateKey(a.tanggalTes)));
+  return active[0];
+}
+
 function hrScheduleFormatDate(value){
   const d=value instanceof Date?value:new Date(value);
   if(Number.isNaN(d.getTime()))return String(value||"Tanggal belum tersedia");
@@ -618,6 +629,25 @@ function hrScheduleEnsureManageTableStyles(){
     .schedule-token-preview-list{display:grid;gap:8px;margin:16px 0}
     .schedule-token-preview-row{display:flex;justify-content:space-between;gap:12px;padding:11px 12px;border-radius:9px;background:#0f1d30}
     .schedule-token-preview-row small{color:#9fb0c7}
+    .standalone-token-search{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;box-sizing:border-box;padding:0 14px;margin:14px 0 16px;border:1px solid rgba(130,157,192,.28);border-radius:11px;background:#0f1d30;color:#9fb0c7;transition:border-color .18s ease,box-shadow .18s ease}
+    .standalone-token-search:focus-within{border-color:#4b91f5;box-shadow:0 0 0 3px rgba(59,130,246,.16)}
+    .standalone-token-search-icon{font-size:23px;line-height:1;color:#8fa9c8}
+    .standalone-token-search input{flex:1;min-width:0;height:46px;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;color:#edf4ff!important;padding:0!important;font:inherit}
+    .standalone-token-search-hint{font-size:11px;color:#7186a3;white-space:nowrap}
+    .standalone-token-review-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,240px);align-items:center;gap:18px;padding:14px 16px;border-radius:10px;background:#0f1d30}
+    .standalone-token-review-person{display:flex;align-items:flex-start;gap:12px;min-width:0;text-align:left}
+    .standalone-token-review-number{flex:0 0 22px;color:#8fb8f5;font-weight:800;text-align:left}
+    .standalone-token-review-identity{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;text-align:left}
+    .standalone-token-review-identity strong{display:block;text-align:left;overflow-wrap:anywhere}
+    .standalone-token-review-identity small{display:block;text-align:left;color:#9fb0c7}
+    .standalone-token-session-info{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:9px 11px;border:1px solid rgba(148,163,184,.18);border-radius:8px;background:rgba(148,163,184,.06);text-align:left}
+    .standalone-token-session-info strong{font-size:12px;color:#cbd5e1}
+    .standalone-token-session-info small{font-size:11px;color:#94a3b8}
+    .standalone-token-session-info.is-active{border-color:rgba(52,211,153,.3);background:rgba(16,185,129,.09)}
+    .standalone-token-session-info.is-active strong{color:#6ee7b7}
+    .standalone-token-session-info.is-active small{color:#a7f3d0}
+    @media(max-width:560px){.standalone-token-review-row{grid-template-columns:1fr;gap:10px}.standalone-token-session-info{margin-left:34px}.standalone-token-search-hint{display:none}}
+
     @media(max-width:640px){.schedule-inline-add{flex-direction:column}.schedule-inline-add>.btn{width:100%}.schedule-token-screen{padding:16px}.schedule-token-screen-head{align-items:flex-start}.schedule-token-screen-actions{flex-direction:column;width:100%}.schedule-token-screen-actions button{width:100%}}
     @media print{body>*:not(#scheduleTokenScreen){display:none!important}#scheduleTokenScreen{position:static!important;overflow:visible!important;background:#fff!important;color:#111!important;padding:0!important}#scheduleTokenScreen .schedule-token-card{break-inside:avoid;background:#fff!important;color:#111!important;border:1px solid #999!important;box-shadow:none!important}#scheduleTokenScreen .schedule-token-code{background:#eee!important;color:#111!important}#scheduleTokenScreen .schedule-token-screen-actions,#scheduleTokenScreen .schedule-token-screen-head button{display:none!important}}
   `;
@@ -784,7 +814,11 @@ async function hrScheduleOpenStandaloneTokenFlow(){
       <h3 id="standaloneTokenTitle">Terbitkan Token Mandiri</h3>
       <p id="standaloneTokenDescription">Pilih peserta dari database yang terlambat atau baru bergabung. Token diterbitkan tanpa mengacu pada sesi Draft maupun sesi yang sedang berjalan.</p>
       <div id="standaloneTokenPicker">
-        <input id="standaloneTokenSearch" type="search" placeholder="Cari nama atau Employee ID..." aria-label="Cari peserta">
+        <label class="standalone-token-search" for="standaloneTokenSearch">
+          <span class="standalone-token-search-icon" aria-hidden="true">⌕</span>
+          <input id="standaloneTokenSearch" type="search" placeholder="Cari nama atau Employee ID..." aria-label="Cari peserta">
+          <span class="standalone-token-search-hint">Cari peserta</span>
+        </label>
         <div id="standaloneTokenParticipants" class="schedule-token-preview-list" style="max-height:360px;overflow:auto"></div>
         <p id="standaloneTokenCount" role="status">0 peserta dipilih</p>
       </div>
@@ -841,11 +875,21 @@ async function hrScheduleOpenStandaloneTokenFlow(){
   viewBtn.onclick=()=>{
     const people=getSelectedParticipants();
     if(!people.length){message.textContent="Pilih minimal satu peserta terlebih dahulu.";return;}
+    const ongoing=hrScheduleGetOngoingSession();
     selectedHost.innerHTML=people.map((p,i)=>{
       const pid=String(p.participantId||p.idPeserta||p.id||p.employeeId||"");
-      return `<div class="schedule-token-preview-row" style="display:flex;align-items:center;gap:12px">
-        <span style="color:#8fb8f5;font-weight:800;min-width:24px">${i+1}.</span>
-        <span><strong>${hrEscape(p.nama||"Tanpa nama")}</strong><br><small>${hrEscape(p.employeeId||pid)}</small></span>
+      const sessionInfo=ongoing
+        ? `<span class="standalone-token-session-info is-active"><strong>${hrEscape(hrScheduleSessionName(ongoing))}</strong><small>Sedang berlangsung</small></span>`
+        : `<span class="standalone-token-session-info"><strong>Belum ada sesi aktif</strong><small>Peserta diproses sebagai token mandiri</small></span>`;
+      return `<div class="standalone-token-review-row">
+        <div class="standalone-token-review-person">
+          <span class="standalone-token-review-number">${i+1}.</span>
+          <div class="standalone-token-review-identity">
+            <strong>${hrEscape(p.nama||"Tanpa nama")}</strong>
+            <small>${hrEscape(p.employeeId||pid)}</small>
+          </div>
+        </div>
+        ${sessionInfo}
       </div>`;
     }).join("");
     reviewCount.textContent=`Total ${people.length} peserta dipilih`;
