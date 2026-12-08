@@ -1999,3 +1999,46 @@ html[data-hr-mode="KRT"] .participant-table tr:hover {
 #scheduleSection .schedule-day.has-upcoming-schedule:after{background:#2787ff!important}
 @media(max-width:1100px){#scheduleSection .schedule-dashboard-layout{grid-template-columns:minmax(0,1fr)!important}#scheduleSection .schedule-tools-panel{grid-column:1!important} }
 @media(max-width:760px){#scheduleSection .schedule-layout{grid-template-columns:minmax(0,1fr)!important}#scheduleSection .schedule-calendar-card,#scheduleSection .schedule-list-card{grid-column:1!important}}
+
+
+/* SORTABLE PARTICIPANT TABLE HEADERS */
+#participantTable thead th {
+  white-space: nowrap;
+}
+#participantTable .table-sort-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#participantTable .table-sort-button:hover {
+  color: #93c5fd;
+}
+#participantTable .table-sort-button:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+#participantTable .sort-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 12px;
+  color: #8192aa;
+  font-size: 15px;
+  line-height: 1;
+  transition: color .15s ease, transform .15s ease;
+}
+#participantTable .table-sort-button[aria-sort="ascending"] .sort-icon,
+#participantTable .table-sort-button[aria-sort="descending"] .sort-icon {
+  color: #60a5fa;
+  font-weight: 700;
+}
