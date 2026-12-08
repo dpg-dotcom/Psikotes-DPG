@@ -782,18 +782,36 @@ async function hrScheduleOpenStandaloneTokenFlow(){
     modal=document.createElement("div");modal.id="standaloneTokenModal";modal.className="schedule-token-preview";modal.hidden=true;
     modal.innerHTML=`<section class="schedule-token-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="standaloneTokenTitle">
       <h3 id="standaloneTokenTitle">Terbitkan Token Mandiri</h3>
-      <p>Pilih peserta dari database yang terlambat atau baru bergabung. Token diterbitkan tanpa mengacu pada sesi Draft maupun sesi yang sedang berjalan.</p>
-      <input id="standaloneTokenSearch" type="search" placeholder="Cari nama atau Employee ID..." aria-label="Cari peserta">
-      <div id="standaloneTokenParticipants" class="schedule-token-preview-list" style="max-height:360px;overflow:auto"></div>
-      <p id="standaloneTokenCount" role="status">0 peserta dipilih</p>
+      <p id="standaloneTokenDescription">Pilih peserta dari database yang terlambat atau baru bergabung. Token diterbitkan tanpa mengacu pada sesi Draft maupun sesi yang sedang berjalan.</p>
+      <div id="standaloneTokenPicker">
+        <input id="standaloneTokenSearch" type="search" placeholder="Cari nama atau Employee ID..." aria-label="Cari peserta">
+        <div id="standaloneTokenParticipants" class="schedule-token-preview-list" style="max-height:360px;overflow:auto"></div>
+        <p id="standaloneTokenCount" role="status">0 peserta dipilih</p>
+      </div>
+      <div id="standaloneTokenReview" hidden>
+        <p style="margin:8px 0 12px;color:#a9b8ca">Periksa kembali peserta berikut sebelum token diterbitkan.</p>
+        <div id="standaloneTokenSelectedList" class="schedule-token-preview-list" style="max-height:360px;overflow:auto"></div>
+        <p id="standaloneTokenReviewCount" role="status"></p>
+      </div>
       <p id="standaloneTokenMessage" role="status"></p>
-      <div class="schedule-modal-actions"><button type="button" class="btn btn-outline" data-standalone-token-close>Batal</button><button type="button" class="btn btn-primary" id="btnIssueStandaloneTokens">Terbitkan Token</button></div>
+      <div class="schedule-modal-actions">
+        <button type="button" class="btn btn-outline" data-standalone-token-close>Batal</button>
+        <button type="button" class="btn btn-outline" id="btnBackStandaloneToken" hidden>Kembali</button>
+        <button type="button" class="btn btn-primary" id="btnReviewStandaloneTokens">Lihat Pilihan</button>
+        <button type="button" class="btn btn-primary" id="btnIssueStandaloneTokens" hidden>Terbitkan Token</button>
+      </div>
     </section>`;
     document.body.appendChild(modal);
     modal.addEventListener("click",e=>{if(e.target.closest("[data-standalone-token-close]"))modal.hidden=true;});
   }
-  const search=$("standaloneTokenSearch"),host=$("standaloneTokenParticipants"),count=$("standaloneTokenCount"),message=$("standaloneTokenMessage"),issue=$("btnIssueStandaloneTokens");
+  const search=$("standaloneTokenSearch"),host=$("standaloneTokenParticipants"),count=$("standaloneTokenCount"),message=$("standaloneTokenMessage");
+  const picker=$("standaloneTokenPicker"),review=$("standaloneTokenReview"),selectedHost=$("standaloneTokenSelectedList");
+  const reviewCount=$("standaloneTokenReviewCount"),viewBtn=$("btnReviewStandaloneTokens"),backBtn=$("btnBackStandaloneToken"),issue=$("btnIssueStandaloneTokens");
   let selected=new Set();
+  const getSelectedParticipants=()=>[...(HR_SCHEDULE_STATE.participants||[])].filter(p=>{
+    const id=String(p.participantId||p.idPeserta||p.id||p.employeeId||"");
+    return selected.has(id);
+  });
   const render=()=>{
     const q=String(search.value||"").toLocaleLowerCase("id-ID");
     const rows=(HR_SCHEDULE_STATE.participants||[]).filter(p=>`${p.nama||""} ${p.employeeId||""}`.toLocaleLowerCase("id-ID").includes(q));
@@ -806,10 +824,37 @@ async function hrScheduleOpenStandaloneTokenFlow(){
       </label>`;
     }).join(""):'<div class="empty-state">Peserta tidak ditemukan.</div>';
     count.textContent=`${selected.size} peserta dipilih`;
-    issue.disabled=selected.size===0;
+    viewBtn.disabled=selected.size===0;
   };
-  host.onchange=e=>{if(e.target.type!=="checkbox")return;e.target.checked?selected.add(e.target.value):selected.delete(e.target.value);count.textContent=`${selected.size} peserta dipilih`;issue.disabled=selected.size===0;};
-  search.value="";search.oninput=render;message.textContent="";render();modal.hidden=false;
+  const showPicker=()=>{
+    picker.hidden=false;review.hidden=true;viewBtn.hidden=false;backBtn.hidden=true;issue.hidden=true;
+    $("standaloneTokenTitle").textContent="Terbitkan Token Mandiri";
+    $("standaloneTokenDescription").hidden=false;
+  };
+  host.onchange=e=>{
+    if(e.target.type!=="checkbox")return;
+    e.target.checked?selected.add(e.target.value):selected.delete(e.target.value);
+    count.textContent=`${selected.size} peserta dipilih`;
+    viewBtn.disabled=selected.size===0;
+  };
+  search.value="";search.oninput=render;message.textContent="";showPicker();render();modal.hidden=false;
+  viewBtn.onclick=()=>{
+    const people=getSelectedParticipants();
+    if(!people.length){message.textContent="Pilih minimal satu peserta terlebih dahulu.";return;}
+    selectedHost.innerHTML=people.map((p,i)=>{
+      const pid=String(p.participantId||p.idPeserta||p.id||p.employeeId||"");
+      return `<div class="schedule-token-preview-row" style="display:flex;align-items:center;gap:12px">
+        <span style="color:#8fb8f5;font-weight:800;min-width:24px">${i+1}.</span>
+        <span><strong>${hrEscape(p.nama||"Tanpa nama")}</strong><br><small>${hrEscape(p.employeeId||pid)}</small></span>
+      </div>`;
+    }).join("");
+    reviewCount.textContent=`Total ${people.length} peserta dipilih`;
+    picker.hidden=true;review.hidden=false;viewBtn.hidden=true;backBtn.hidden=false;issue.hidden=false;
+    $("standaloneTokenTitle").textContent="Periksa Peserta Terpilih";
+    $("standaloneTokenDescription").hidden=true;
+    message.textContent="";
+  };
+  backBtn.onclick=()=>{showPicker();message.textContent="";};
   issue.onclick=async()=>{
     if(!selected.size)return;
     issue.disabled=true;issue.textContent="Menerbitkan...";
@@ -831,7 +876,6 @@ async function hrScheduleOpenStandaloneTokenFlow(){
     finally{issue.textContent="Terbitkan Token";}
   };
 }
-
 let HR_SCHEDULE_CONFIRM_PROMISE = null;
 
 function hrScheduleConfirmRemoveParticipant(){
