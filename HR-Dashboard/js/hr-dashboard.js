@@ -2273,7 +2273,8 @@ async function hrRefreshAllDashboardData(button) {
   try {
     const ok = await hrLoadDashboardData();
     if (ok) {
-      // hr:data-loaded memicu pemuatan ulang kalender, jadwal, dan master peserta.
+      // Schedule refresh is explicit; background dashboard polling does not refresh it.
+      if (typeof hrScheduleLoad === "function") await hrScheduleLoad({force:true});
       hrSetDashboardMessage("Data dashboard dan jadwal berhasil diperbarui.");
     }
   } finally {
