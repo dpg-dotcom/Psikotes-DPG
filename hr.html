@@ -837,7 +837,7 @@ body.schedule-detail-open {
         <div id="scheduleMessage" class="data-message" role="status" aria-live="polite"></div>
       </section>
 
-      <div id="scheduleCreateModal" class="modal" hidden><div class="modal-backdrop" data-close-schedule-modal></div><div class="schedule-modal-container" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle"><div class="schedule-modal-header"><div><h3 id="scheduleModalTitle">Buat Sesi Tes</h3><p>Pilih peserta dari master peserta untuk sesi berikutnya.</p></div><button type="button" class="btn btn-close" data-close-schedule-modal aria-label="Tutup">×</button></div><div class="schedule-modal-body"><label for="scheduleDateInput">Sesi</label><input id="scheduleDateInput" type="text" readonly required aria-readonly="true"><label for="scheduleParticipantSearch">Cari Peserta</label><input id="scheduleParticipantSearch" type="search" placeholder="Cari nama atau Employee ID..."><div id="scheduleParticipantChoices" class="schedule-participant-choices"><div class="empty-state">Memuat master peserta...</div></div><div class="schedule-modal-actions"><span id="scheduleSelectedCount">0 peserta dipilih</span><button type="button" id="btnSubmitSchedule" class="btn btn-primary">Simpan Sesi</button></div></div></div></div>
+      <div id="scheduleCreateModal" class="modal" hidden><div class="modal-backdrop" data-close-schedule-modal></div><div class="schedule-modal-container" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle"><div class="schedule-modal-header"><div><h3 id="scheduleModalTitle">Buat Sesi Tes</h3><p>Pilih peserta dari daftar peserta untuk sesi berikutnya.</p></div><button type="button" class="btn btn-close" data-close-schedule-modal aria-label="Tutup">×</button></div><div class="schedule-modal-body"><label for="scheduleDateInput">Sesi</label><input id="scheduleDateInput" type="text" readonly required aria-readonly="true"><label for="scheduleParticipantSearch">Cari Peserta</label><input id="scheduleParticipantSearch" type="search" placeholder="Cari nama atau Employee ID..."><div id="scheduleParticipantChoices" class="schedule-participant-choices"><div class="empty-state">Memuat daftar peserta...</div></div><div class="schedule-modal-actions"><span id="scheduleSelectedCount">0 peserta dipilih</span><button type="button" id="btnSubmitSchedule" class="btn btn-primary">Simpan Sesi</button></div></div></div></div>
 
       <!-- =====================================
            PARTICIPANT DATA
@@ -936,12 +936,13 @@ body.schedule-detail-open {
 
             <thead>
               <tr>
-                <th>Waktu</th>
-                <th>Token</th>
-                <th>Nama Peserta</th>
-                <th>IQ</th>
-                <th>Kategori IQ</th>
-                <th>Score Math</th>
+                <th><button type="button" class="table-sort-button" data-sort="Waktu">Waktu <span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                <th><button type="button" class="table-sort-button" data-sort="Token">Token <span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                <th><button type="button" class="table-sort-button" data-sort="Employed ID">Employed ID <span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                <th><button type="button" class="table-sort-button" data-sort="Nama">Nama Peserta <span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                <th><button type="button" class="table-sort-button" data-sort="IQ Final">IQ <span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                <th><button type="button" class="table-sort-button" data-sort="Kategori IQ Final">Kategori IQ <span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                <th><button type="button" class="table-sort-button" data-sort="Score Math">Score Math <span class="sort-icon" aria-hidden="true">↕</span></button></th>
                 <th id="detailHeader" hidden>Detail</th>
               </tr>
             </thead>
@@ -949,7 +950,7 @@ body.schedule-detail-open {
             <tbody id="participantTableBody">
 
               <tr>
-                <td colspan="8" class="empty-state">
+                <td colspan="9" class="empty-state">
                   Data peserta belum dimuat.
                 </td>
               </tr>
