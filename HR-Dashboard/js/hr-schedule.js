@@ -807,6 +807,16 @@ function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
   on("scheduleCalendarDays","click",e=>{const day=e.target.closest("[data-schedule-date]");if(!day)return;const key=day.dataset.scheduleDate;HR_SCHEDULE_STATE.selectedDate=HR_SCHEDULE_STATE.selectedDate===key?null:key;hrScheduleRenderCalendar();hrScheduleRenderList();});
   document.addEventListener("keydown",e=>{
     if(e.key==="Escape"){
+      const masterModal=$("masterParticipantModal");
+      if(masterModal){masterModal.remove();return;}
+      const tokenChooser=$("scheduleTokenScheduleChooser");
+      if(tokenChooser){tokenChooser.remove();return;}
+      const tokenPreview=$("scheduleTokenPreview");
+      if(tokenPreview && !tokenPreview.hidden){tokenPreview.hidden=true;HR_SCHEDULE_STATE.pendingTokenBatchId=null;return;}
+      const tokenScreen=$("scheduleTokenScreen");
+      if(tokenScreen && !tokenScreen.hidden){tokenScreen.hidden=true;return;}
+      const actionModal=$("scheduleActionModal");
+      if(actionModal && !actionModal.hidden){actionModal.hidden=true;return;}
       const createModal=$("scheduleCreateModal");
       if(createModal && !createModal.hidden){hrScheduleCloseModal();return;}
       if(!$("scheduleDetail")?.hidden)hrScheduleCloseDetail();
@@ -860,8 +870,31 @@ function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
       if(getToken){
         event.preventDefault();event.stopPropagation();
         if(!hrScheduleCanWrite()){hrScheduleNotify("Akun ini tidak memiliki akses mengelola peserta.");return;}
-        const id=HR_SCHEDULE_STATE.selectedScheduleId;
-        if(!id){hrScheduleNotify("Pilih satu jadwal pada daftar terlebih dahulu, lalu klik Dapatkan Token.");return;}
+        let id=HR_SCHEDULE_STATE.selectedScheduleId;
+        if(!id){
+          const candidates=(HR_SCHEDULE_STATE.items||[]).filter(x=>String(x.status||"").toLowerCase()==="draft");
+          if(!candidates.length){hrScheduleNotify("Belum ada jadwal berstatus Draft. Buat atau pilih jadwal Draft terlebih dahulu untuk menerbitkan token.");return;}
+          const chooser=document.createElement("div");
+          chooser.id="scheduleTokenScheduleChooser";
+          chooser.style.cssText="position:fixed;inset:0;z-index:13000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,8,19,.78)";
+          chooser.innerHTML=`<section role="dialog" aria-modal="true" style="width:min(520px,100%);padding:22px;border-radius:16px;background:#17263d;color:#edf4ff;border:1px solid rgba(126,157,196,.3)"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Pilih Jadwal untuk Token</h3><button type="button" class="btn btn-close" data-token-chooser-close>×</button></div><p style="color:#aebdd1;font-size:13px">Pilih sesi Draft yang akan menerima penerbitan token.</p><div style="display:grid;gap:8px">${candidates.map(x=>`<button type="button" class="btn btn-outline" data-token-schedule="${hrEscape(x.scheduleId)}" style="text-align:left;padding:12px">${hrEscape(hrScheduleSessionName(x))} · ${hrEscape(x.totalPeserta||0)} peserta</button>`).join("")}</div></section>`;
+          document.body.appendChild(chooser);
+          chooser.addEventListener("click",async ev=>{
+            if(ev.target===chooser||ev.target.closest("[data-token-chooser-close]")){chooser.remove();return;}
+            const pick=ev.target.closest("[data-token-schedule]");
+            if(!pick)return;
+            id=pick.dataset.tokenSchedule;
+            chooser.remove();
+            HR_SCHEDULE_STATE.selectedScheduleId=id;
+            try{
+              const r=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_DATA,{idToken:HR_STATE.idToken,scheduleId:id});
+              if(!r?.ok)throw new Error(r?.msg||r?.error||"Gagal memuat jadwal.");
+              HR_SCHEDULE_STATE.currentSchedule=r;
+              await hrScheduleOpenAddNewParticipant();
+            }catch(err){hrScheduleNotify(err.message||"Gagal membuka penerbitan token.");}
+          });
+          return;
+        }
         try{
           if(String(HR_SCHEDULE_STATE.currentSchedule?.schedule?.scheduleId||"")!==String(id)){
             const r=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_DATA,{idToken:HR_STATE.idToken,scheduleId:id});
