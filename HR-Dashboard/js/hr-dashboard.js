@@ -192,7 +192,39 @@ function hrDashboardCompareValues(a, b, column) {
     }
   }
 
- function hrDashboardCompareValues
+  // Urutan kategori IQ mengikuti hierarki CFIT 3B, bukan alfabet.
+  if (
+    column === "Kategori IQ Final" ||
+    column === "Kategori IQ"
+  ) {
+    const categoryOrder = [
+      "Mentally Retardation",
+      "Borderline Defective",
+      "Low Average",
+      "Average",
+      "High Average",
+      "Superior",
+      "Very Superior",
+      "Genius"
+    ];
+
+    const leftRank = categoryOrder.findIndex(
+      item => item.toLowerCase() === left.toLowerCase()
+    );
+    const rightRank = categoryOrder.findIndex(
+      item => item.toLowerCase() === right.toLowerCase()
+    );
+
+    const normalizedLeft = leftRank < 0 ? categoryOrder.length : leftRank;
+    const normalizedRight = rightRank < 0 ? categoryOrder.length : rightRank;
+
+    return normalizedLeft - normalizedRight;
+  }
+
+  return left.localeCompare(right, "id", {
+    numeric: true,
+    sensitivity: "base"
+  });
 }
 
 function hrDashboardGetSortedRows(rows) {
@@ -857,51 +889,342 @@ function hrRenderParticipantTable(data) {
    13. ADMIN PARTICIPANT DETAIL
 ========================================================= */
 
+/* =========================================================
+   13A. PARTICIPANT ANSWER DETAIL MODAL
+========================================================= */
+
+function hrCloseParticipantDetailModal(detailRow) {
+  if (!detailRow) return;
+
+  const overlay = detailRow._modalOverlay;
+  if (!overlay) return;
+
+  if (detailRow._modalKeyHandler) {
+    document.removeEventListener("keydown", detailRow._modalKeyHandler);
+  }
+
+  overlay.remove();
+
+  if (detailRow._openButton) {
+    detailRow._openButton.textContent = "Lihat";
+    detailRow._openButton.setAttribute("aria-expanded", "false");
+  }
+
+  detailRow._modalOverlay = null;
+  detailRow._modalKeyHandler = null;
+}
+
+function hrOpenParticipantDetailModal(index, button, row) {
+  const overlay = document.createElement("div");
+  overlay.className = "hr-answer-modal-overlay";
+  Object.assign(overlay.style, {
+    position: "fixed",
+    inset: "0",
+    zIndex: "100000",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "24px",
+    background: "rgba(2, 8, 20, .78)",
+    backdropFilter: "blur(5px)"
+  });
+
+  const modal = document.createElement("section");
+  modal.className = "hr-answer-modal";
+  Object.assign(modal.style, {
+    position: "relative",
+    width: "min(1440px, 96vw)",
+    maxHeight: "min(90vh, 1000px)",
+    overflow: "hidden",
+    display: "flex",
+    flexDirection: "column",
+    background: "#111d30",
+    border: "1px solid #33445f",
+    borderRadius: "16px",
+    boxShadow: "0 24px 80px rgba(0,0,0,.48)"
+  });
+
+  const topbar = document.createElement("div");
+  Object.assign(topbar.style, {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    flex: "0 0 auto",
+    padding: "12px 16px 0"
+  });
+
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "btn btn-secondary";
+  closeButton.setAttribute("aria-label", "Tutup rincian jawaban");
+  closeButton.title = "Tutup (Esc)";
+  closeButton.innerHTML = '<span aria-hidden="true" style="font-size:20px;line-height:1">×</span>';
+  Object.assign(closeButton.style, {
+    width: "38px",
+    height: "38px",
+    padding: "0",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontSize: "22px",
+    borderRadius: "10px"
+  });
+
+  const scrollArea = document.createElement("div");
+  scrollArea.className = "hr-answer-modal-scroll";
+  Object.assign(scrollArea.style, {
+    minHeight: "0",
+    overflowY: "auto",
+    overflowX: "hidden",
+    padding: "0 20px 22px"
+  });
+
+  const detailRow = document.createElement("div");
+  detailRow.className = "hr-answer-modal-content";
+
+  const detailContainer = document.createElement("div");
+  detailContainer.className = "detail";
+  detailRow.appendChild(detailContainer);
+
+  detailRow._openButton = button;
+  detailRow._modalOverlay = overlay;
+  detailRow._participantIndex = index;
+  detailRow._participantRow = row;
+
+  closeButton.addEventListener("click", () => {
+    hrRequestCloseParticipantDetail(detailRow, row);
+  });
+
+  detailRow._modalKeyHandler = event => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      hrRequestCloseParticipantDetail(detailRow, row);
+    }
+  };
+
+  document.addEventListener("keydown", detailRow._modalKeyHandler);
+
+  topbar.appendChild(closeButton);
+  scrollArea.appendChild(detailRow);
+  modal.append(topbar, scrollArea);
+  overlay.appendChild(modal);
+  document.body.appendChild(overlay);
+
+  button.textContent = "Tutup";
+  button.setAttribute("aria-expanded", "true");
+
+  hrRenderParticipantAnswers(detailRow, row);
+  closeButton.focus();
+
+  return detailRow;
+}
+
+async function hrRequestCloseParticipantDetail(detailRow, row) {
+  if (!detailRow || !detailRow._modalOverlay || detailRow._closePromptOpen) return;
+
+  const state = detailRow._correctionState;
+  const changeCount = Object.keys(state?.corrections || {}).length;
+
+  // Tidak ada perubahan: tutup langsung, tanpa konfirmasi.
+  if (!state?.editMode || changeCount === 0) {
+    if (state?.editMode) {
+      state.editMode = false;
+      state.incorrect = {};
+      state.corrections = {};
+    }
+    hrCloseParticipantDetailModal(detailRow);
+    return;
+  }
+
+  detailRow._closePromptOpen = true;
+  try {
+    const decision = await hrShowUnsavedCorrectionModal(detailRow, row);
+
+    if (decision === "save") {
+      await hrFinishAnswerCorrection(detailRow, row, {
+        skipConfirm: true,
+        closeAfterSave: true
+      });
+      return;
+    }
+
+    if (decision === "discard") {
+      state.editMode = false;
+      state.incorrect = {};
+      state.corrections = {};
+      hrCloseParticipantDetailModal(detailRow);
+    }
+  } finally {
+    detailRow._closePromptOpen = false;
+  }
+}
+
 function hrToggleParticipantDetail(index, button) {
-
   if (!hrCanReadDetails()) {
-
     hrNotify(
       "Akses detail jawaban hanya tersedia untuk HR Admin.",
       "error"
     );
-
     return;
-
   }
 
-  const rows = $("participantTableBody");
+  if (button.getAttribute("aria-expanded") === "true") return;
 
-  if (!rows) return;
+  const participant = HR_STATE.filteredPeserta[index];
+  if (!participant) return;
 
-  const detailRow = rows.querySelector(
-    `tr[data-detail-index="${index}"]`
-  );
-
-  if (!detailRow) return;
-
-  const shouldOpen = detailRow.hidden;
-
-  detailRow.hidden = !shouldOpen;
-
-  button.textContent = shouldOpen
-    ? "Tutup"
-    : "Lihat";
-
-  if (shouldOpen) {
-
-    const participant =
-      HR_STATE.filteredPeserta[index];
-
-    hrRenderParticipantAnswers(
-      detailRow,
-      participant
-    );
-
-  }
-
+  hrOpenParticipantDetailModal(index, button, participant);
 }
 
+/* =========================================================
+   13B. UNSAVED CORRECTION CONFIRMATION
+========================================================= */
+
+function hrShowUnsavedCorrectionModal(detailRow, row) {
+  return new Promise(resolve => {
+    const state = detailRow._correctionState;
+    const count = Object.keys(state?.corrections || {}).length;
+    const name = hrDashboardValue(row, "Nama") || "-";
+    const token = hrDashboardValue(row, "Token") || "-";
+    const employedId = hrDashboardSortValue(row, "Employed ID") || "-";
+
+    const overlay = document.createElement("div");
+    Object.assign(overlay.style, {
+      position: "fixed",
+      inset: "0",
+      zIndex: "100010",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: "20px",
+      background: "rgba(2, 8, 20, .72)",
+      backdropFilter: "blur(4px)"
+    });
+
+    const dialog = document.createElement("div");
+    Object.assign(dialog.style, {
+      width: "min(480px, 94vw)",
+      padding: "26px",
+      color: "#e5edf8",
+      background: "#17263d",
+      border: "1px solid #3a506e",
+      borderRadius: "16px",
+      boxShadow: "0 20px 65px rgba(0,0,0,.45)"
+    });
+
+    const title = document.createElement("h3");
+    title.textContent = "Simpan Revisi Jawaban?";
+    Object.assign(title.style, {
+      margin: "0 0 18px",
+      fontSize: "19px",
+      color: "#f1f5f9"
+    });
+
+    const intro = document.createElement("p");
+    intro.textContent = "Terdapat perubahan jawaban untuk peserta:";
+    Object.assign(intro.style, {
+      margin: "0 0 14px",
+      color: "#b8c7dc",
+      fontSize: "14px"
+    });
+
+    const identity = document.createElement("div");
+    Object.assign(identity.style, {
+      padding: "13px 14px",
+      marginBottom: "16px",
+      background: "#101c2e",
+      border: "1px solid #30445f",
+      borderRadius: "10px",
+      fontSize: "13px",
+      lineHeight: "1.8"
+    });
+
+    [
+      ["Nama Peserta", name],
+      ["Employed ID", employedId],
+      ["Token", token]
+    ].forEach(([label, value]) => {
+      const line = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = label + ": ";
+      const span = document.createElement("span");
+      span.textContent = value;
+      line.append(strong, span);
+      identity.appendChild(line);
+    });
+
+    const countLine = document.createElement("p");
+    countLine.append("Melakukan revisi/pembetulan jawaban sebanyak ");
+
+    const countStrong = document.createElement("strong");
+    countStrong.textContent = String(count);
+    Object.assign(countStrong.style, {
+      color: "#fbbf24",
+      fontSize: "18px",
+      fontWeight: "800"
+    });
+
+    countLine.append(countStrong, " jawaban.");
+    Object.assign(countLine.style, {
+      margin: "0 0 12px",
+      color: "#e2e8f0",
+      fontSize: "14px",
+      lineHeight: "1.6"
+    });
+
+    const question = document.createElement("p");
+    question.textContent = "Apakah revisi jawaban ini ingin disimpan?";
+    Object.assign(question.style, {
+      margin: "0 0 22px",
+      color: "#b8c7dc",
+      fontSize: "14px"
+    });
+
+    const actions = document.createElement("div");
+    Object.assign(actions.style, {
+      display: "flex",
+      flexWrap: "wrap",
+      justifyContent: "flex-end",
+      gap: "10px"
+    });
+
+    const discardButton = document.createElement("button");
+    discardButton.type = "button";
+    discardButton.className = "btn btn-secondary";
+    discardButton.textContent = "Batalkan Pengeditan";
+    Object.assign(discardButton.style, {
+      border: "1px solid #64748b",
+      color: "#dbe5f2"
+    });
+
+    const saveButton = document.createElement("button");
+    saveButton.type = "button";
+    saveButton.className = "btn btn-primary";
+    saveButton.textContent = "Ya, Simpan";
+    Object.assign(saveButton.style, {
+      background: "#2563eb",
+      borderColor: "#2563eb",
+      color: "#ffffff"
+    });
+
+    let settled = false;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      overlay.remove();
+      resolve(value);
+    };
+
+    discardButton.addEventListener("click", () => finish("discard"));
+    saveButton.addEventListener("click", () => finish("save"));
+
+    actions.append(discardButton, saveButton);
+    dialog.append(title, intro, identity, countLine, question, actions);
+    overlay.appendChild(dialog);
+    document.body.appendChild(overlay);
+    saveButton.focus();
+  });
+}
 
 
 /* =========================================================
@@ -932,6 +1255,8 @@ function hrRenderParticipantAnswers(detailRow, row) {
   const token = hrDashboardValue(row, "Token");
   const participantName =
     hrDashboardValue(row, "Nama") || "-";
+  const employedId =
+    hrDashboardSortValue(row, "Employed ID") || "-";
 
   if (!detailRow._correctionState) {
     detailRow._correctionState = {
@@ -964,7 +1289,9 @@ function hrRenderParticipantAnswers(detailRow, row) {
 
   const identity = document.createElement("div");
   identity.textContent =
-    "Nama: " + participantName + " | Token: " + token;
+    "Nama: " + participantName +
+    " | Employed ID: " + employedId +
+    " | Token: " + token;
 
   Object.assign(identity.style, {
     fontSize: "12px",
@@ -999,26 +1326,6 @@ function hrRenderParticipantAnswers(detailRow, row) {
   });
 
   actionGroup.appendChild(actionButton);
-
-  // TOMBOL BATALKAN
-  if (state.editMode) {
-
-    const cancelButton = document.createElement("button");
-    cancelButton.type = "button";
-    cancelButton.className = "btn btn-secondary";
-    cancelButton.textContent = "Batalkan";
-
-    Object.assign(cancelButton.style, {
-      border: "1px solid #ef4444",
-      color: "#f87171"
-    });
-
-    cancelButton.addEventListener("click", () => {
-      hrCancelAnswerCorrection(detailRow, row);
-    });
-
-    actionGroup.appendChild(cancelButton);
-  }
 
   headingRow.append(headingInfo, actionGroup);
 
@@ -1673,8 +1980,9 @@ function hrSelectAnswerCorrection(detailRow, row, header) {
    14C. FINISH AND SAVE CORRECTIONS
 ========================================================= */
 
-async function hrFinishAnswerCorrection(detailRow, row) {
+async function hrFinishAnswerCorrection(detailRow, row, options = {}) {
 
+  const { skipConfirm = false, closeAfterSave = false } = options;
   const state = detailRow._correctionState;
 
   if (!state || !state.editMode) return;
@@ -1726,30 +2034,21 @@ async function hrFinishAnswerCorrection(detailRow, row) {
   // Catatan otomatis untuk kompatibilitas backend.
   const note = "Koreksi jawaban oleh HR Admin";
 
-  // Konfirmasi sebelum menyimpan.
-  const confirmed = await hrShowCorrectionConfirmModal({
+  // Konfirmasi standar hanya digunakan saat tombol Simpan diklik langsung.
+  if (!skipConfirm) {
+    const confirmed = await hrShowCorrectionConfirmModal({
+      title: "Konfirmasi Penyimpanan Perubahan",
+      message:
+        "Nama peserta: " + participantName + "\\n" +
+        "Token: " + participantToken + "\\n" +
+        "Jumlah revisi jawaban: " + correctionCount + "\\n\\n" +
+        "Apakah Anda yakin ingin menyimpan perubahan?",
+      confirmText: "Ya, Simpan",
+      cancelText: "Kembali"
+    });
 
-    title: "Konfirmasi Penyimpanan Perubahan",
-
-    message:
-      "Pastikan identitas peserta sudah benar.\\n\\n" +
-      "Nama peserta: " + participantName + "\\n" +
-      "Token: " + participantToken + "\\n\\n" +
-      "Rincian perubahan:\\n" +
-      "• Koreksi jawaban baru: " + applyCount + "\\n" +
-      "• Pembatalan koreksi lama: " + revertCount + "\\n" +
-      "• Total perubahan: " + correctionCount + "\\n\\n" +
-      "Nilai peserta akan dihitung ulang setelah perubahan disimpan.\\n\\n" +
-      "Apakah Anda yakin ingin melanjutkan?",
-
-    confirmText: "Ya, Simpan",
-    cancelText: "Kembali"
-
-  });
-
-  // HR memilih kembali.
-  // Perubahan sementara tetap tersedia untuk diedit.
-  if (!confirmed) return;
+    if (!confirmed) return;
+  }
 
   try {
 
@@ -1788,6 +2087,15 @@ async function hrFinishAnswerCorrection(detailRow, row) {
 
     hrHideLoading();
 
+    if (closeAfterSave) {
+      hrCloseParticipantDetailModal(detailRow);
+    } else {
+      state.editMode = false;
+      state.incorrect = {};
+      state.corrections = {};
+      hrRenderParticipantAnswers(detailRow, row);
+    }
+
     // Muat ulang data agar tampilan menggunakan data terbaru.
     await hrLoadDashboardData();
 
@@ -1808,59 +2116,17 @@ async function hrFinishAnswerCorrection(detailRow, row) {
    14D. CANCEL ANSWER CORRECTION
 ========================================================= */
 
-async function hrCancelAnswerCorrection(detailRow, row) {
-
+function hrCancelAnswerCorrection(detailRow, row) {
   const state = detailRow._correctionState;
-
   if (!state || !state.editMode) return;
 
-  const correctionCount = Object.keys(
-    state.corrections || {}
-  ).length;
-
-  const participantName =
-    hrDashboardValue(row, "Nama") || "-";
-
-  // Jika sudah ada perubahan sementara, minta konfirmasi.
-  if (correctionCount > 0) {
-
-    const confirmed = await hrShowCorrectionConfirmModal({
-
-      title: "Konfirmasi Pembatalan",
-
-      message:
-        "Apakah Anda yakin ingin membatalkan penyuntingan?\n\n" +
-        "Nama peserta: " + participantName + "\n" +
-        "Token: " + state.token + "\n" +
-        "Jumlah koreksi sementara: " + correctionCount + "\n\n" +
-        "Seluruh perubahan sementara akan dibuang.\n" +
-        "Tidak ada perubahan yang disimpan ke Google Sheets.",
-
-      confirmText: "Ya, Batalkan",
-      cancelText: "Kembali Menyunting"
-
-    });
-
-    if (!confirmed) return;
-
-  }
-
-  // Hapus seluruh perubahan sementara.
   state.editMode = false;
   state.incorrect = {};
   state.corrections = {};
 
-  // Tampilkan kembali jawaban asli peserta.
   hrRenderParticipantAnswers(detailRow, row);
-
-  hrNotify(
-    "Penyuntingan dibatalkan. Tidak ada perubahan yang disimpan.",
-    "warning"
-  );
-
+  hrNotify("Pengeditan dibatalkan. Perubahan sementara tidak disimpan.", "warning");
 }
-
-
 
 
 /* =========================================================
