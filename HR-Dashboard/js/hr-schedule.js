@@ -6,30 +6,11 @@ function hrScheduleCanRead(){return HR_STATE.isAuthenticated&&hrHasPermission("s
 function hrScheduleCanWrite(){return Boolean(HR_STATE.isAuthenticated && HR_STATE.idToken && hrIsAdmin() && hrHasPermission("schedule.write"));}
 function hrScheduleDateKey(v){if(v instanceof Date){if(Number.isNaN(v.getTime()))return "";return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,"0")}-${String(v.getDate()).padStart(2,"0")}`;}const s=String(v||"").trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const d=new Date(s);return Number.isNaN(d.getTime())?"":`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function hrScheduleSessionName(item){
-  // Pertahankan nama sesi eksplisit hanya jika benar-benar berupa label sesi.
-  // Pada data historis lama, field namaSesi kadang berisi Date.toString();
-  // nilai tanggal tersebut bukan judul dan harus diganti dengan Sesi 1, Sesi 2, dst.
+  const number=Number(item?.nomorSesi);
+  if(Number.isInteger(number)&&number>0)return `Sesi ${number}`;
   const explicit=String(item?.namaSesi||item?.sessionName||item?.sessionLabel||"").trim();
-  const looksLikeDate = explicit && (
-    /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s/i.test(explicit) ||
-    /^\d{4}-\d{2}-\d{2}(?:T|\s|$)/.test(explicit) ||
-    /^\d{1,2}[\s/-]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)/i.test(explicit)
-  );
-  if(explicit && !looksLikeDate && /^sesi\s+\d+$/i.test(explicit))return explicit.replace(/^sesi/i,"Sesi");
-  const ordered=[...HR_SCHEDULE_STATE.items].sort((a,b)=>{
-    const da=hrScheduleDateKey(a.tanggalTes),db=hrScheduleDateKey(b.tanggalTes);
-    // Sesi dengan tanggal pelaksanaan diurutkan lebih dahulu secara kronologis.
-    // Draft yang belum memiliki tanggal wajib berada setelah sesi historis.
-    if(da && db) return da.localeCompare(db)||String(a.scheduleId||"").localeCompare(String(b.scheduleId||""));
-    if(da && !db) return -1;
-    if(!da && db) return 1;
-    // Jika keduanya belum bertanggal, urutkan dari waktu pembuatan.
-    const ca=Number(a.dibuatPada||a.createdAt||a.created_at||0);
-    const cb=Number(b.dibuatPada||b.createdAt||b.created_at||0);
-    return ca-cb||String(a.scheduleId||"").localeCompare(String(b.scheduleId||""));
-  });
-  const index=ordered.findIndex(x=>String(x.scheduleId)===String(item?.scheduleId));
-  return `Sesi ${index>=0?index+1:HR_SCHEDULE_STATE.items.length+1}`;
+  if(/^sesi\s+\d+$/i.test(explicit))return explicit.replace(/^sesi/i,"Sesi");
+  return "Sesi belum bernomor";
 }
 function hrScheduleStatusLabel(status){
   const value=String(status||"").trim();
@@ -205,7 +186,7 @@ function hrScheduleRenderList(){
   const host=$("scheduleList"),count=$("scheduleCount"),label=$("scheduleSelectedDate");
   if(!host)return;
   const selected=HR_SCHEDULE_STATE.selectedDate;
-  const all=[...HR_SCHEDULE_STATE.items].sort((a,b)=>hrScheduleDateKey(a.tanggalTes).localeCompare(hrScheduleDateKey(b.tanggalTes)));
+  const all=[...HR_SCHEDULE_STATE.items].sort((a,b)=>Number(a.nomorSesi||0)-Number(b.nomorSesi||0));
   let rows=all;
   if(selected)rows=rows.filter(x=>hrScheduleDateKey(x.tanggalTes)===selected);
   if(HR_SCHEDULE_STATE.sessionFilter==="pending")rows=rows.filter(x=>!hrScheduleIsCompleted(x));
@@ -219,9 +200,10 @@ function hrScheduleRenderList(){
   });
   host.innerHTML=rows.length?rows.map(x=>{
     const active=String(x.scheduleId)===String(HR_SCHEDULE_STATE.selectedScheduleId);
+    const dateText=hrScheduleDateKey(x.tanggalTes)?` · ${hrEscape(hrScheduleFormatDate(x.tanggalTes))}`:" · Belum dilaksanakan";
     return `<article class="schedule-item-row ${active?"is-active":""}">
       <button type="button" class="schedule-item-select" data-schedule-id="${hrEscape(x.scheduleId)}" aria-pressed="${active}">
-        <span><b>${hrEscape(hrScheduleSessionName(x))}</b><small>${hrEscape(x.totalPeserta||0)} peserta${hrScheduleIsCompleted(x)&&hrScheduleDateKey(x.tanggalTes)?` · ${hrEscape(hrScheduleFormatDate(x.tanggalTes))}`:""}</small></span>
+        <span><b>${hrEscape(hrScheduleSessionName(x))}</b><small>${hrEscape(x.totalPeserta||0)} peserta${dateText}</small></span>
         <span class="schedule-status">${hrEscape(hrScheduleStatusLabel(x.status))}</span>
       </button>
       <button type="button" class="schedule-item-view" data-view-schedule="${hrEscape(x.scheduleId)}" aria-label="Lihat detail ${hrEscape(hrScheduleSessionName(x))}" title="Lihat detail sesi">
@@ -458,12 +440,8 @@ function hrScheduleCloseDetail(){
 }
 
 function hrScheduleNextSessionName(){
-  const numbers=HR_SCHEDULE_STATE.items.map(item=>{
-    const name=hrScheduleSessionName(item);
-    const match=name.match(/^sesi\s+(\d+)$/i);
-    return match?Number(match[1]):0;
-  });
-  return `Sesi ${Math.max(0,...numbers)+1}`;
+  const max=HR_SCHEDULE_STATE.items.reduce((value,item)=>Math.max(value,Number(item.nomorSesi)||0),0);
+  return `Sesi ${max+1}`;
 }
 function hrScheduleOpenModal(){
   if(!hrScheduleCanWrite())return;
@@ -497,7 +475,7 @@ function hrScheduleRenderParticipantChoices(){
 function hrScheduleUpdateSelectedCount(){const el=$("scheduleSelectedCount");if(el)el.textContent=`${HR_SCHEDULE_STATE.selectedIds.size} peserta dipilih`;}
 async function hrScheduleCreate(){
   if(!hrScheduleCanWrite())throw new Error("Akses membuat jadwal tidak tersedia.");
-  const sessionName=hrScheduleNextSessionName();
+  
   const employeeIds=[...HR_SCHEDULE_STATE.selectedIds];
   
   if(!employeeIds.length)throw new Error("Pilih minimal satu peserta.");
@@ -520,7 +498,7 @@ async function hrScheduleCreate(){
   }
   if(status){status.className="schedule-create-feedback is-loading";status.textContent="Sedang menyimpan jadwal, mohon tunggu sebentar...";}
   try{
-    const r=await hrApiRequest(HR_CONFIG.ACTIONS.CREATE_SCHEDULE,{idToken:HR_STATE.idToken,sessionName,employeeIds});
+    const r=await hrApiRequest(HR_CONFIG.ACTIONS.CREATE_SCHEDULE,{idToken:HR_STATE.idToken,employeeIds});
     if(!r.ok)throw new Error(r.msg||r.error||"Jadwal gagal disimpan.");
     HR_SCHEDULE_STATE.selectedDate=null;
     HR_SCHEDULE_STATE.selectedScheduleId=r.scheduleId||null;
