@@ -274,6 +274,7 @@ async function hrApiRequest(action, payload = {}) {
   }
 
   const controller = new AbortController();
+  const startedAt = performance.now();
 
   const timeout = setTimeout(
     () => controller.abort(),
@@ -306,6 +307,10 @@ async function hrApiRequest(action, payload = {}) {
     }
 
     const result = await response.json();
+
+    // Instrumentasi performa: catat durasi per action tanpa mencatat token/data pribadi.
+    const elapsedMs = Math.round(performance.now() - startedAt);
+    console.info(`[HR API] ${action}: ${elapsedMs} ms`);
 
     if (!result || typeof result !== "object") {
       throw new Error("Format respons server tidak valid.");
