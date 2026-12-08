@@ -1,6 +1,7 @@
 "use strict";
 
-const HR_SCHEDULE_STATE={items:[],participants:[],membershipByEmployeeId:{},selectedDate:null,selectedScheduleId:null,currentSchedule:null,month:new Date(new Date().getFullYear(),new Date().getMonth(),1),selectedIds:new Set(),sessionFilter:"all"};
+const HR_SCHEDULE_STATE={items:[],participants:[],membershipByEmployeeId:{},selectedDate:null,selectedScheduleId:null,currentSchedule:null,month:new Date(new Date().getFullYear(),new Date().getMonth(),1),selectedIds:new Set(),sessionFilter:"all",lastLoadedAt:0,loadPromise:null};
+const HR_SCHEDULE_CACHE_TTL_MS=30000;
 
 function hrScheduleCanRead(){return HR_STATE.isAuthenticated&&hrHasPermission("schedule.read")&&HR_STATE.idToken;}
 function hrScheduleCanWrite(){return Boolean(HR_STATE.isAuthenticated && HR_STATE.idToken && hrIsAdmin() && hrHasPermission("schedule.write"));}
@@ -37,8 +38,15 @@ function hrScheduleFormatDate(value){
   return d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
 }
 function hrScheduleNotify(msg){const el=$("scheduleMessage");if(el)el.textContent=msg||"";}
-async function hrScheduleLoad(){
+async function hrScheduleLoad(options={}){
   if(!hrScheduleCanRead())return;
+  const force=options===true||Boolean(options&&options.force);
+  const now=Date.now();
+  if(!force&&HR_SCHEDULE_STATE.lastLoadedAt&&now-HR_SCHEDULE_STATE.lastLoadedAt<HR_SCHEDULE_CACHE_TTL_MS){
+    return true;
+  }
+  if(HR_SCHEDULE_STATE.loadPromise)return HR_SCHEDULE_STATE.loadPromise;
+  HR_SCHEDULE_STATE.loadPromise=(async()=>{
   try{
     const [s,p]=await Promise.all([
       hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULES,{idToken:HR_STATE.idToken}),
@@ -53,7 +61,12 @@ async function hrScheduleLoad(){
     // dipilih lagi ke sesi lain. Data tetap bersumber dari Detail Jadwal API.
     await hrScheduleLoadMemberships();
     hrScheduleRenderParticipantChoices();
-  }catch(e){hrScheduleNotify(e.message);}
+    HR_SCHEDULE_STATE.lastLoadedAt=Date.now();
+    return true;
+  }catch(e){hrScheduleNotify(e.message);return false;}
+  finally{HR_SCHEDULE_STATE.loadPromise=null;}
+  })();
+  return HR_SCHEDULE_STATE.loadPromise;
 }
 async function hrScheduleLoadMemberships(){
   try{
@@ -401,7 +414,7 @@ const detailTokenButton=$("btnDetailGetTokens");
       }
 
       // Ambil ulang data terbaru dari server.
-      await hrScheduleLoad();
+      await hrScheduleLoad({force:true});
 
       // Buka ulang detail agar tabel menampilkan data terbaru.
       await hrScheduleOpenDetail(id);
@@ -492,7 +505,7 @@ async function hrScheduleCreate(){
     if(!r.ok)throw new Error(r.msg||r.error||"Jadwal gagal disimpan.");
     HR_SCHEDULE_STATE.selectedDate=null;
     HR_SCHEDULE_STATE.selectedScheduleId=r.scheduleId||null;
-    await hrScheduleLoad();
+    await hrScheduleLoad({force:true});
     if(status){status.className="schedule-create-feedback is-success";status.innerHTML='<span aria-hidden="true">✓</span> Jadwal berhasil disimpan. Detail jadwal akan dibuka...';}
     if(btn){btn.innerHTML='<span aria-hidden="true">✓</span><span>Berhasil</span>';btn.classList.remove("is-loading");btn.classList.add("is-success");}
     hrScheduleCloseModal();
@@ -784,7 +797,7 @@ async function hrScheduleOpenAddNewParticipant(){
       $("scheduleTokenScreenSubtitle").textContent=`${issued.length} token tersimpan ke spreadsheet · ${new Date().toLocaleString("id-ID")}`;
       $("scheduleTokenScreenGrid").innerHTML=issued.map(x=>`<article class="schedule-token-card"><small>NAMA LENGKAP</small><strong>${hrEscape(x.nama)}</strong><small>KODE TOKEN</small><div class="schedule-token-code">${hrEscape(x.token)}</div>${x.existingToken?'<small style="margin-top:10px;color:#7dd3fc">Token permanen · digunakan kembali</small>':''}</article>`).join("");
       screen.hidden=false;
-      await hrScheduleLoad();
+      await hrScheduleLoad({force:true});
       hrScheduleNotify("Token berhasil disimpan ke sheet Tokens.");
     }catch(error){message.textContent=error.message;confirm.disabled=false;confirm.textContent="Coba Lagi";}
   };
@@ -914,7 +927,7 @@ async function hrScheduleOpenStandaloneTokenFlow(){
       $("scheduleTokenScreenSubtitle").textContent=`${issued.length} token mandiri berhasil diterbitkan · ${new Date().toLocaleString("id-ID")}`;
       $("scheduleTokenScreenGrid").innerHTML=issued.map(x=>`<article class="schedule-token-card"><small>NAMA LENGKAP</small><strong>${hrEscape(x.nama)}</strong><small>KODE TOKEN</small><div class="schedule-token-code">${hrEscape(x.token)}</div></article>`).join("");
       ui.screen.hidden=false;
-      await hrScheduleLoad();
+      await hrScheduleLoad({force:true});
     }catch(error){message.textContent=error.message;issue.disabled=false;}
     finally{issue.textContent="Terbitkan Token";}
   };
@@ -992,7 +1005,7 @@ function hrScheduleOpenMasterParticipantModal(){
         const result=await hrApiRequest("hrCreateMasterParticipant",{idToken:HR_STATE.idToken,nama,employeeId,noEmployeeId});
         if(!result?.ok)throw new Error(result?.msg||result?.error||"Gagal menyimpan peserta.");
         feedback.textContent=`Berhasil disimpan. ID Peserta: ${result.data.participantId}`;
-        await hrScheduleLoad();
+        await hrScheduleLoad({force:true});
         setTimeout(()=>modal.remove(),1100);
         hrScheduleNotify("Peserta berhasil ditambahkan ke master Peserta. Belum dimasukkan ke jadwal.");
       }catch(err){feedback.textContent=err.message;save.disabled=false;save.textContent="Simpan ke Master";}
