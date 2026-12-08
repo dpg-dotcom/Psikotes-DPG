@@ -18,7 +18,15 @@ function hrScheduleSessionName(item){
   if(explicit && !looksLikeDate && /^sesi\s+\d+$/i.test(explicit))return explicit.replace(/^sesi/i,"Sesi");
   const ordered=[...HR_SCHEDULE_STATE.items].sort((a,b)=>{
     const da=hrScheduleDateKey(a.tanggalTes),db=hrScheduleDateKey(b.tanggalTes);
-    return da.localeCompare(db)||String(a.scheduleId||"").localeCompare(String(b.scheduleId||""));
+    // Sesi dengan tanggal pelaksanaan diurutkan lebih dahulu secara kronologis.
+    // Draft yang belum memiliki tanggal wajib berada setelah sesi historis.
+    if(da && db) return da.localeCompare(db)||String(a.scheduleId||"").localeCompare(String(b.scheduleId||""));
+    if(da && !db) return -1;
+    if(!da && db) return 1;
+    // Jika keduanya belum bertanggal, urutkan dari waktu pembuatan.
+    const ca=Number(a.dibuatPada||a.createdAt||a.created_at||0);
+    const cb=Number(b.dibuatPada||b.createdAt||b.created_at||0);
+    return ca-cb||String(a.scheduleId||"").localeCompare(String(b.scheduleId||""));
   });
   const index=ordered.findIndex(x=>String(x.scheduleId)===String(item?.scheduleId));
   return `Sesi ${index>=0?index+1:HR_SCHEDULE_STATE.items.length+1}`;
