@@ -58,6 +58,7 @@ const HR_CONFIG = Object.freeze({
   SCHEDULES: "hrSchedules",
   PARTICIPANTS: "hrParticipants",
   SCHEDULE_DATA: "hrScheduleData",
+  SCHEDULE_MEMBERSHIPS: "hrScheduleMemberships",
   CREATE_SCHEDULE: "hrCreateSchedule"
 }
 
