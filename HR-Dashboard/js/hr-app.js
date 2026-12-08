@@ -482,6 +482,7 @@ function hrValidateDashboardResponse(result) {
   const requiredHeaders = [
     "Waktu",
     "Token",
+    "Employed ID",
     "Nama",
     "Total",
     "IQ Final",
@@ -501,18 +502,18 @@ function hrValidateDashboardResponse(result) {
 
   if (result.role === HR_CONFIG.ROLES.ADMIN) {
 
-    if (result.headers.length !== 73) {
+    if (result.headers.length !== 74) {
       throw new Error(
         "Jumlah kolom HR Admin tidak sesuai. " +
-        "Diharapkan 7 kolom rekap dan 66 kolom jawaban."
+        "Diharapkan 8 kolom rekap dan 66 kolom jawaban."
       );
     }
 
   } else if (result.role === HR_CONFIG.ROLES.VIEWER) {
 
-    if (result.headers.length !== 7) {
+    if (result.headers.length !== 8) {
       throw new Error(
-        "HR Viewer hanya boleh menerima 7 kolom rekap."
+        "HR Viewer hanya boleh menerima 8 kolom rekap."
       );
     }
 
