@@ -757,6 +757,50 @@ async function hrScheduleRemoveParticipant(detailId){
   }catch(e){hrScheduleNotify(e.message);}
 }
 
+
+function hrScheduleOpenMasterParticipantModal(){
+  if(!hrScheduleCanWrite()){hrScheduleNotify("Akses hanya tersedia untuk HR Administrator.");return;}
+  let modal=$("masterParticipantModal");
+  if(!modal){
+    modal=document.createElement("div");
+    modal.id="masterParticipantModal";
+    modal.className="schedule-action-modal";
+    modal.style.cssText="position:fixed;inset:0;z-index:12000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,8,19,.78);";
+    modal.innerHTML=`<section role="dialog" aria-modal="true" aria-labelledby="masterParticipantTitle" style="width:min(520px,100%);padding:24px;border:1px solid rgba(126,157,196,.3);border-radius:16px;background:#17263d;color:#edf4ff;box-shadow:0 24px 70px rgba(0,0,0,.5)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h3 id="masterParticipantTitle" style="margin:0 0 6px">Tambah Peserta</h3><p style="margin:0;color:#aebdd1;font-size:13px">Daftarkan peserta ke master. Peserta tidak otomatis masuk ke jadwal tes.</p></div><button type="button" class="btn btn-close" data-master-close aria-label="Tutup">×</button></div>
+      <form id="masterParticipantForm" style="display:grid;gap:14px;margin-top:22px">
+        <label style="display:grid;gap:7px;font-size:13px">Nama Lengkap<input id="masterParticipantName" type="text" maxlength="150" required autocomplete="name" placeholder="Masukkan nama lengkap"></label>
+        <label style="display:grid;gap:7px;font-size:13px">Employee ID (opsional jika belum tersedia)<input id="masterParticipantEmployeeId" type="text" maxlength="80" autocomplete="off" placeholder="Masukkan Employee ID"></label>
+        <label style="display:flex;align-items:center;gap:9px;font-size:13px"><input id="masterParticipantNoEmployeeId" type="checkbox"> Belum memiliki Employee ID</label>
+        <div id="masterParticipantFeedback" role="status" style="font-size:13px;color:#aebdd1"></div>
+        <div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" class="btn btn-outline" data-master-close>Batal</button><button type="submit" class="btn btn-primary" id="masterParticipantSave">Simpan ke Master</button></div>
+      </form></section>`;
+    document.body.appendChild(modal);
+    modal.addEventListener("click",e=>{if(e.target===modal||e.target.closest("[data-master-close]"))modal.remove();});
+    const checkbox=$("masterParticipantNoEmployeeId"), employee=$("masterParticipantEmployeeId");
+    checkbox.addEventListener("change",()=>{employee.disabled=checkbox.checked;if(checkbox.checked)employee.value="";});
+    $("masterParticipantForm").addEventListener("submit",async e=>{
+      e.preventDefault();
+      const nama=$("masterParticipantName").value.trim();
+      const employeeId=$("masterParticipantEmployeeId").value.trim();
+      const noEmployeeId=checkbox.checked;
+      const feedback=$("masterParticipantFeedback"),save=$("masterParticipantSave");
+      if(!nama){feedback.textContent="Nama lengkap wajib diisi.";return;}
+      if(!employeeId&&!noEmployeeId){feedback.textContent="Isi Employee ID atau centang Belum memiliki Employee ID.";return;}
+      save.disabled=true;save.textContent="Menyimpan...";
+      try{
+        const result=await hrApiRequest("hrCreateMasterParticipant",{idToken:HR_STATE.idToken,nama,employeeId,noEmployeeId});
+        if(!result?.ok)throw new Error(result?.msg||result?.error||"Gagal menyimpan peserta.");
+        feedback.textContent=`Berhasil disimpan. ID Peserta: ${result.data.participantId}`;
+        await hrScheduleLoad();
+        setTimeout(()=>modal.remove(),1100);
+        hrScheduleNotify("Peserta berhasil ditambahkan ke master Peserta. Belum dimasukkan ke jadwal.");
+      }catch(err){feedback.textContent=err.message;save.disabled=false;save.textContent="Simpan ke Master";}
+    });
+  }
+  $("masterParticipantName")?.focus();
+}
+
 function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
   on("btnSchedulePrev","click",()=>{HR_SCHEDULE_STATE.month=new Date(HR_SCHEDULE_STATE.month.getFullYear(),HR_SCHEDULE_STATE.month.getMonth()-1,1);hrScheduleRenderCalendar();});
   on("btnScheduleNext","click",()=>{HR_SCHEDULE_STATE.month=new Date(HR_SCHEDULE_STATE.month.getFullYear(),HR_SCHEDULE_STATE.month.getMonth()+1,1);hrScheduleRenderCalendar();});
@@ -804,10 +848,5 @@ function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
   document.querySelectorAll("[data-session-filter]").forEach(button=>button.addEventListener("click",()=>{
     HR_SCHEDULE_STATE.sessionFilter=button.dataset.sessionFilter||"all";
     hrScheduleRenderList();
-  }));on("btnManageScheduleParticipants","click",async()=>{
-    const id=HR_SCHEDULE_STATE.selectedScheduleId;
-    if(!id){hrScheduleNotify("Pilih jadwal terlebih dahulu.");return;}
-    await hrScheduleOpenDetail(id);
-    $("scheduleInlineParticipantSearch")?.focus();
-  });on("scheduleParticipantSearch","input",hrScheduleRenderParticipantChoices);on("scheduleParticipantChoices","change",e=>{const t=e.target;if(t.type!=="checkbox")return;t.checked?HR_SCHEDULE_STATE.selectedIds.add(t.value):HR_SCHEDULE_STATE.selectedIds.delete(t.value);hrScheduleUpdateSelectedCount();});on("btnSubmitSchedule","click",()=>hrScheduleCreate().catch(e=>hrScheduleNotify(e.message)));$("scheduleCreateModal")?.addEventListener("click",e=>{if(e.target.matches("[data-close-schedule-modal]"))hrScheduleCloseModal();});}
+  }));on("btnManageScheduleParticipants","click",hrScheduleOpenMasterParticipantModal);on("scheduleParticipantSearch","input",hrScheduleRenderParticipantChoices);on("scheduleParticipantChoices","change",e=>{const t=e.target;if(t.type!=="checkbox")return;t.checked?HR_SCHEDULE_STATE.selectedIds.add(t.value):HR_SCHEDULE_STATE.selectedIds.delete(t.value);hrScheduleUpdateSelectedCount();});on("btnSubmitSchedule","click",()=>hrScheduleCreate().catch(e=>hrScheduleNotify(e.message)));$("scheduleCreateModal")?.addEventListener("click",e=>{if(e.target.matches("[data-close-schedule-modal]"))hrScheduleCloseModal();});}
 document.addEventListener("DOMContentLoaded",()=>{hrScheduleBind();window.addEventListener("hr:data-loaded",()=>{hrScheduleLoad();});});
