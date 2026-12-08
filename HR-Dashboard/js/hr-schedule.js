@@ -505,7 +505,6 @@ async function hrScheduleCreate(){
     await hrScheduleLoad();
     if(status){status.className="schedule-create-feedback is-success";status.innerHTML='<span aria-hidden="true">✓</span> Jadwal berhasil disimpan. Detail jadwal akan dibuka...';}
     if(btn){btn.innerHTML='<span aria-hidden="true">✓</span><span>Berhasil</span>';btn.classList.remove("is-loading");btn.classList.add("is-success");}
-    await new Promise(resolve=>setTimeout(resolve,1100));
     hrScheduleCloseModal();
     if(HR_SCHEDULE_STATE.selectedScheduleId)await hrScheduleOpenDetail(HR_SCHEDULE_STATE.selectedScheduleId);
     hrScheduleNotify("Jadwal berhasil dibuat.");
