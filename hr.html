@@ -675,7 +675,7 @@ body.schedule-detail-open {
       </span>
     </div>
 
-    <strong id="totalPeserta">0 / 0</strong>
+    <strong id="totalPeserta"> 0 </strong>
 
     <div class="summary-progress-meta">
       <small id="summaryProgressText">0 peserta belum ujian</small>
@@ -725,25 +725,26 @@ body.schedule-detail-open {
       </span>
     </div>
     <strong id="pesertaSudahTes">0</strong>
-    <small>IQ Low Average hingga kategori lebih tinggi</small>
+    <small> Kategori Low Average hingga kategori lebih tinggi</small>
   </article>
 
-  <!-- PESERTA BELUM TES -->
-  <article class="summary-card">
-    <div class="summary-card-label">
-      <span>Peserta Tidak Memenuhi Kriteria</span>
-      <span class="summary-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-             aria-hidden="true">
-          <circle cx="12" cy="12" r="9"/>
-          <path d="M12 7v5l3 2"/>
-        </svg>
-      </span>
-    </div>
-    <strong id="pesertaBelumTes">0</strong>
-    <small>IQ Borderline dan kategori lebih rendah</small>
-  </article>
+<!-- PESERTA TIDAK MEMENUHI KRITERIA -->
+<article class="summary-card">
+  <div class="summary-card-label">
+    <span>Peserta Tidak Memenuhi Kriteria</span>
+    <span class="summary-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="m15 9-6 6"/>
+        <path d="m9 9 6 6"/>
+      </svg>
+    </span>
+  </div>
+  <strong id="pesertaBelumTes">0</strong>
+  <small>Kategori Borderline dan kategori lebih rendah</small>
+</article>
 
 </section>
 
@@ -822,7 +823,7 @@ body.schedule-detail-open {
                 </span>
                 <span class="schedule-tool-copy">
                   <strong>Dapatkan Token</strong>
-                  <small>Terbitkan token untuk peserta secara di luar sesi.</small>
+                  <small>Terbitkan token untuk peserta secara mandiri diluar sesi.</small>
                 </span>
                 <span class="schedule-tool-arrow" aria-hidden="true">›</span>
               </button>
