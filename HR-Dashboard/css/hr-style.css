@@ -1434,6 +1434,13 @@ select:focus-visible {
   box-sizing: border-box;
 }
 
+/* Report card: deskripsi kiri, tombol kanan */
+.report-actions {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .report-actions,
 .admin-action-card {
   width: 100% !important;
