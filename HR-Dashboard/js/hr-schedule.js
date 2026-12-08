@@ -3,7 +3,7 @@
 const HR_SCHEDULE_STATE={items:[],participants:[],selectedDate:null,selectedScheduleId:null,currentSchedule:null,month:new Date(new Date().getFullYear(),new Date().getMonth(),1),selectedIds:new Set(),sessionFilter:"all"};
 
 function hrScheduleCanRead(){return HR_STATE.isAuthenticated&&hrHasPermission("schedule.read")&&HR_STATE.idToken;}
-function hrScheduleCanWrite(){return HR_STATE.isAuthenticated&&hrIsAdmin()&&hrHasPermission("schedule.write")&&HR_STATE.idToken;}
+function hrScheduleCanWrite(){return Boolean(HR_STATE.isAuthenticated && HR_STATE.idToken && hrIsAdmin() && hrHasPermission("schedule.write"));}
 function hrScheduleDateKey(v){if(v instanceof Date){if(Number.isNaN(v.getTime()))return "";return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,"0")}-${String(v.getDate()).padStart(2,"0")}`;}const s=String(v||"").trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const d=new Date(s);return Number.isNaN(d.getTime())?"":`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function hrScheduleSessionName(item){
   // Pertahankan nama sesi eksplisit hanya jika benar-benar berupa label sesi.
@@ -848,5 +848,30 @@ function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
   document.querySelectorAll("[data-session-filter]").forEach(button=>button.addEventListener("click",()=>{
     HR_SCHEDULE_STATE.sessionFilter=button.dataset.sessionFilter||"all";
     hrScheduleRenderList();
-  }));on("btnManageScheduleParticipants","click",hrScheduleOpenMasterParticipantModal);on("scheduleParticipantSearch","input",hrScheduleRenderParticipantChoices);on("scheduleParticipantChoices","change",e=>{const t=e.target;if(t.type!=="checkbox")return;t.checked?HR_SCHEDULE_STATE.selectedIds.add(t.value):HR_SCHEDULE_STATE.selectedIds.delete(t.value);hrScheduleUpdateSelectedCount();});on("btnSubmitSchedule","click",()=>hrScheduleCreate().catch(e=>hrScheduleNotify(e.message)));$("scheduleCreateModal")?.addEventListener("click",e=>{if(e.target.matches("[data-close-schedule-modal]"))hrScheduleCloseModal();});}
+  }));
+  // Bind kartu Pengelolaan Peserta secara eksplisit dan idempoten.
+  // Delegasi dipakai agar tombol tetap aktif walau panel dirender ulang.
+  if(!document.documentElement.dataset.cfitParticipantActionsBound){
+    document.documentElement.dataset.cfitParticipantActionsBound="1";
+    document.addEventListener("click",async event=>{
+      const addMaster=event.target.closest("#btnManageScheduleParticipants");
+      if(addMaster){event.preventDefault();event.stopPropagation();hrScheduleOpenMasterParticipantModal();return;}
+      const getToken=event.target.closest("#btnAddScheduleParticipant");
+      if(getToken){
+        event.preventDefault();event.stopPropagation();
+        if(!hrScheduleCanWrite()){hrScheduleNotify("Akun ini tidak memiliki akses mengelola peserta.");return;}
+        const id=HR_SCHEDULE_STATE.selectedScheduleId;
+        if(!id){hrScheduleNotify("Pilih satu jadwal pada daftar terlebih dahulu, lalu klik Dapatkan Token.");return;}
+        try{
+          if(String(HR_SCHEDULE_STATE.currentSchedule?.schedule?.scheduleId||"")!==String(id)){
+            const r=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_DATA,{idToken:HR_STATE.idToken,scheduleId:id});
+            if(!r?.ok)throw new Error(r?.msg||r?.error||"Gagal memuat jadwal.");
+            HR_SCHEDULE_STATE.currentSchedule=r;
+          }
+          await hrScheduleOpenAddNewParticipant();
+        }catch(error){hrScheduleNotify(error.message||"Gagal membuka penerbitan token.");}
+      }
+    },true);
+  }
+  on("scheduleParticipantSearch","input",hrScheduleRenderParticipantChoices);on("scheduleParticipantChoices","change",e=>{const t=e.target;if(t.type!=="checkbox")return;t.checked?HR_SCHEDULE_STATE.selectedIds.add(t.value):HR_SCHEDULE_STATE.selectedIds.delete(t.value);hrScheduleUpdateSelectedCount();});on("btnSubmitSchedule","click",()=>hrScheduleCreate().catch(e=>hrScheduleNotify(e.message)));$("scheduleCreateModal")?.addEventListener("click",e=>{if(e.target.matches("[data-close-schedule-modal]"))hrScheduleCloseModal();});}
 document.addEventListener("DOMContentLoaded",()=>{hrScheduleBind();window.addEventListener("hr:data-loaded",()=>{hrScheduleLoad();});});
