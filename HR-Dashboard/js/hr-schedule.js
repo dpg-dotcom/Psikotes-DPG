@@ -56,30 +56,20 @@ async function hrScheduleLoad(){
   }catch(e){hrScheduleNotify(e.message);}
 }
 async function hrScheduleLoadMemberships(){
-  const memberships={};
-  const sessions=[...HR_SCHEDULE_STATE.items];
-  const results=await Promise.all(sessions.map(async item=>{
-    try{
-      const result=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_DATA,{
-        idToken:HR_STATE.idToken,
-        scheduleId:item.scheduleId
-      });
-      if(!result?.ok)return null;
-      return {item,participants:Array.isArray(result.participants)?result.participants:[]};
-    }catch(_){return null;}
-  }));
-  results.filter(Boolean).forEach(({item,participants})=>{
-    const sessionName=hrScheduleSessionName(item);
-    participants.forEach(person=>{
-      const employeeId=String(person.employeeId||"").trim();
-      if(!employeeId)return;
-      const current=memberships[employeeId];
-      // Jika data ganda ditemukan, pertahankan sesi yang paling awal.
-      if(!current)memberships[employeeId]={sessionName,scheduleId:item.scheduleId,completed:Boolean(person.completed)};
-      else if(person.completed)current.completed=true;
+  try{
+    const result=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_MEMBERSHIPS,{
+      idToken:HR_STATE.idToken
     });
-  });
-  HR_SCHEDULE_STATE.membershipByEmployeeId=memberships;
+    if(!result?.ok)throw new Error(result?.msg||result?.error||'Gagal memuat relasi peserta-sesi.');
+    HR_SCHEDULE_STATE.membershipByEmployeeId=result.memberships&&typeof result.memberships==='object'
+      ? result.memberships
+      : {};
+  }catch(error){
+    // Jangan mengosongkan membership lama jika request gagal; ini mencegah
+    // peserta yang sebenarnya sudah terdaftar tampil sebagai peserta bebas.
+    hrScheduleNotify(error.message||'Gagal memuat relasi peserta-sesi.');
+    throw error;
+  }
 }
 
 function hrScheduleRender() {
