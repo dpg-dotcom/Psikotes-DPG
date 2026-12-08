@@ -8,11 +8,12 @@
 "use strict";
 
 const HR_REPORT_CONFIG = Object.freeze({
-  SUMMARY_COLUMN_COUNT: 6,
+  SUMMARY_COLUMN_COUNT: 7,
   SUMMARY_TITLE: "Rekap Hasil Psikotes CFIT 3B",
   HEADERS: [
     "Tanggal Tes",
     "Token",
+    "Employed ID",
     "Nama",
     "IQ",
     "Kategori IQ",
@@ -44,26 +45,27 @@ function hrGetReportData() {
   }
 
   return HR_STATE.filteredPeserta.map((row, index) => {
-    if (!Array.isArray(row) || row.length < 7) {
+    if (!Array.isArray(row) || row.length < 8) {
       throw new Error(
         `Format data peserta pada baris ${index + 1} tidak sesuai.`
       );
     }
 
-    /*
-     * Backend summary contract:
-     * 0 Waktu, 1 Token, 2 Nama, 3 Total,
-     * 4 IQ Final, 5 Kategori IQ Final, 6 Score Math.
-     *
-     * Total is intentionally excluded from the Excel file.
-     */
+    // Resolve by header name so legacy and updated backend column
+    // orders both work. The Total column is excluded from Excel.
+    const getValue = names => {
+      const headerIndex = hrDashboardResolveHeader(names);
+      return headerIndex >= 0 ? (row[headerIndex] ?? "") : "";
+    };
+
     return [
-      row[0], // Tanggal Tes
-      row[1], // Token
-      row[2], // Nama
-      row[4], // IQ Final
-      row[5], // Kategori IQ Final
-      row[6]  // Score Math
+      getValue(["Waktu", "Tanggal Tes"]),
+      getValue(["Token"]),
+      getValue(["Employed ID", "Employee ID", "ID Karyawan", "NIK Karyawan"]),
+      getValue(["Nama", "Nama Peserta"]),
+      getValue(["IQ Final", "IQ"]),
+      getValue(["Kategori IQ Final", "Kategori IQ"]),
+      getValue(["Score Math"])
     ];
   });
 }
@@ -190,8 +192,8 @@ function hrReportModuleCheck() {
       passed: typeof hrGetReportData === "function"
     },
     {
-      name: "Pemetaan enam kolom Excel",
-      passed: HR_REPORT_CONFIG.HEADERS.length === 6
+      name: "Pemetaan tujuh kolom Excel",
+      passed: HR_REPORT_CONFIG.HEADERS.length === 7
     },
     {
       name: "Unduh Excel langsung",
