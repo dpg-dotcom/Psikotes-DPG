@@ -970,6 +970,45 @@ img {
 }
 
 
+
+/* =========================================================
+   REPORT & ADMINISTRATION — TWO COLUMN LAYOUT
+========================================================= */
+
+.report-admin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 24px;
+  margin-top: 23px;
+}
+
+.report-admin-grid > .content-panel {
+  min-width: 0;
+  margin-top: 0;
+}
+
+.report-admin-grid > .admin-panel[hidden] {
+  display: none !important;
+}
+
+.report-admin-grid:has(> .admin-panel[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.report-admin-grid .report-actions {
+  min-height: 112px;
+  flex-wrap: wrap;
+}
+
+.report-admin-grid .admin-actions {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.report-admin-grid .admin-action-card {
+  min-height: 112px;
+}
+
 /* =========================================================
    14. MODAL
 ========================================================= */
