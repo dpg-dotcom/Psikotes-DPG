@@ -21,7 +21,7 @@ const HR_EXCEL_CONFIG = Object.freeze({
 
   DETAIL_SHEET: "Detail Jawaban",
 
-  SUMMARY_COLUMNS: 6,
+  SUMMARY_COLUMNS: 7,
 
   ANSWER_COLUMNS: 66,
 
@@ -643,11 +643,11 @@ function hrExcelSetColumnWidths(worksheet, headers) {
     } else if (index === 1) {
       width = 18;
     } else if (index === 2) {
-      width = 28;
+      width = 18;
     } else if (index === 3) {
-      width = 12;
+      width = 30;
     } else if (index === 4) {
-      width = 14;
+      width = 12;
     } else if (index === 5) {
       width = 24;
     } else if (index === 6) {
