@@ -192,10 +192,7 @@ function hrDashboardCompareValues(a, b, column) {
     }
   }
 
-  return left.localeCompare(right, "id", {
-    numeric: true,
-    sensitivity: "base"
-  });
+ function hrDashboardCompareValues
 }
 
 function hrDashboardGetSortedRows(rows) {
