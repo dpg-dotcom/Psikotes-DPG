@@ -527,6 +527,18 @@ body.schedule-detail-open {
   }
 }
 
+
+
+/* HR ANSWER DETAIL MODAL */
+.hr-answer-modal-overlay { box-sizing: border-box; }
+.hr-answer-modal, .hr-answer-modal * { box-sizing: border-box; }
+.hr-answer-modal-scroll { scrollbar-width: thin; scrollbar-color: #526783 #17263d; }
+.hr-answer-modal-content { width: 100%; }
+@media (max-width: 640px) {
+  .hr-answer-modal-overlay { padding: 8px !important; }
+  .hr-answer-modal { width: 100% !important; max-height: 96vh !important; border-radius: 12px !important; }
+  .hr-answer-modal-scroll { padding: 0 12px 16px !important; }
+}
 </style>
 </head>
 
@@ -837,7 +849,7 @@ body.schedule-detail-open {
         <div id="scheduleMessage" class="data-message" role="status" aria-live="polite"></div>
       </section>
 
-      <div id="scheduleCreateModal" class="modal" hidden><div class="modal-backdrop" data-close-schedule-modal></div><div class="schedule-modal-container" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle"><div class="schedule-modal-header"><div><h3 id="scheduleModalTitle">Buat Sesi Tes</h3><p>Pilih peserta dari daftar peserta untuk sesi berikutnya.</p></div><button type="button" class="btn btn-close" data-close-schedule-modal aria-label="Tutup">×</button></div><div class="schedule-modal-body"><label for="scheduleDateInput">Sesi</label><input id="scheduleDateInput" type="text" readonly required aria-readonly="true"><label for="scheduleParticipantSearch">Cari Peserta</label><input id="scheduleParticipantSearch" type="search" placeholder="Cari nama atau Employee ID..."><div id="scheduleParticipantChoices" class="schedule-participant-choices"><div class="empty-state">Memuat daftar peserta...</div></div><div class="schedule-modal-actions"><span id="scheduleSelectedCount">0 peserta dipilih</span><button type="button" id="btnSubmitSchedule" class="btn btn-primary">Simpan Sesi</button></div></div></div></div>
+      <div id="scheduleCreateModal" class="modal" hidden><div class="modal-backdrop" data-close-schedule-modal></div><div class="schedule-modal-container" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle"><div class="schedule-modal-header"><div><h3 id="scheduleModalTitle">Buat Sesi Tes</h3><p>Pilih peserta dari master peserta untuk sesi berikutnya.</p></div><button type="button" class="btn btn-close" data-close-schedule-modal aria-label="Tutup">×</button></div><div class="schedule-modal-body"><label for="scheduleDateInput">Sesi</label><input id="scheduleDateInput" type="text" readonly required aria-readonly="true"><label for="scheduleParticipantSearch">Cari Peserta</label><input id="scheduleParticipantSearch" type="search" placeholder="Cari nama atau Employee ID..."><div id="scheduleParticipantChoices" class="schedule-participant-choices"><div class="empty-state">Memuat master peserta...</div></div><div class="schedule-modal-actions"><span id="scheduleSelectedCount">0 peserta dipilih</span><button type="button" id="btnSubmitSchedule" class="btn btn-primary">Simpan Sesi</button></div></div></div></div>
 
       <!-- =====================================
            PARTICIPANT DATA
