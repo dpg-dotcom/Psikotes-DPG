@@ -27,6 +27,7 @@ const HR_DASHBOARD_CONFIG = Object.freeze({
   REQUIRED_HEADERS: [
     "Waktu",
     "Token",
+    "Employed ID",
     "Nama",
     "Total",
     "IQ Final",
@@ -131,6 +132,137 @@ function hrDashboardGetDateKey(value) {
 
   return `${year}-${month}-${day}`;
 
+}
+
+
+
+/* =========================================================
+   04A. TABLE SORTING
+   Sort is applied only to the currently filtered rows.
+========================================================= */
+
+let HR_DASHBOARD_SORT_STATE = {
+  column: "",
+  direction: "asc"
+};
+
+function hrDashboardResolveHeader(names) {
+  const candidates = Array.isArray(names) ? names : [names];
+  for (const name of candidates) {
+    const index = HR_STATE.headers.indexOf(name);
+    if (index >= 0) return index;
+  }
+  return -1;
+}
+
+function hrDashboardSortValue(row, headerName) {
+  const index = hrDashboardResolveHeader([
+    headerName,
+    ...(headerName === "Employed ID"
+      ? ["Employee ID", "ID Karyawan", "NIK Karyawan"]
+      : [])
+  ]);
+  return index >= 0 && Array.isArray(row) ? (row[index] ?? "") : "";
+}
+
+function hrDashboardCompareValues(a, b, column) {
+  const left = String(a ?? "").trim();
+  const right = String(b ?? "").trim();
+
+  if (!left && !right) return 0;
+  if (!left) return 1;
+  if (!right) return -1;
+
+  if (column === "Waktu" || column === "Tanggal Tes") {
+    const leftKey = hrDashboardGetDateKey(left);
+    const rightKey = hrDashboardGetDateKey(right);
+    if (leftKey && rightKey) return leftKey.localeCompare(rightKey);
+  }
+
+  if (["IQ Final", "IQ", "Score Math", "Total"].includes(column)) {
+    const toNumber = value => {
+      const normalized = String(value).replace(",", ".").replace(/[^\d.-]/g, "");
+      const number = Number(normalized);
+      return Number.isFinite(number) ? number : null;
+    };
+    const leftNumber = toNumber(left);
+    const rightNumber = toNumber(right);
+    if (leftNumber !== null && rightNumber !== null) {
+      return leftNumber - rightNumber;
+    }
+  }
+
+  return left.localeCompare(right, "id", {
+    numeric: true,
+    sensitivity: "base"
+  });
+}
+
+function hrDashboardGetSortedRows(rows) {
+  const state = HR_DASHBOARD_SORT_STATE;
+  if (!state.column) return rows.slice();
+
+  const index = hrDashboardResolveHeader([
+    state.column,
+    ...(state.column === "Employed ID"
+      ? ["Employee ID", "ID Karyawan", "NIK Karyawan"]
+      : []),
+    ...(state.column === "IQ Final" ? ["IQ"] : []),
+    ...(state.column === "Kategori IQ Final" ? ["Kategori IQ"] : [])
+  ]);
+
+  if (index < 0) return rows.slice();
+
+  const direction = state.direction === "desc" ? -1 : 1;
+  return rows.slice().sort((a, b) =>
+    hrDashboardCompareValues(a[index], b[index], state.column) * direction
+  );
+}
+
+function hrDashboardUpdateSortIcons() {
+  document.querySelectorAll("#participantTable .table-sort-button[data-sort]")
+    .forEach(button => {
+      const column = button.dataset.sort || "";
+      const icon = button.querySelector(".sort-icon");
+      const active = HR_DASHBOARD_SORT_STATE.column === column;
+      const direction = active ? HR_DASHBOARD_SORT_STATE.direction : "";
+
+      button.setAttribute(
+        "aria-sort",
+        active
+          ? (direction === "desc" ? "descending" : "ascending")
+          : "none"
+      );
+
+      if (icon) {
+        icon.textContent = !active ? "↕" : (direction === "desc" ? "↓" : "↑");
+      }
+    });
+}
+
+function hrDashboardBindSorting() {
+  document.querySelectorAll("#participantTable .table-sort-button[data-sort]")
+    .forEach(button => {
+      if (button.dataset.sortBound === "true") return;
+      button.dataset.sortBound = "true";
+
+      button.addEventListener("click", () => {
+        const column = button.dataset.sort || "";
+        if (!column) return;
+
+        if (HR_DASHBOARD_SORT_STATE.column === column) {
+          HR_DASHBOARD_SORT_STATE.direction =
+            HR_DASHBOARD_SORT_STATE.direction === "asc" ? "desc" : "asc";
+        } else {
+          HR_DASHBOARD_SORT_STATE.column = column;
+          HR_DASHBOARD_SORT_STATE.direction = "asc";
+        }
+
+        hrApplyDashboardFilters();
+      });
+    });
+
+  hrDashboardUpdateSortIcons();
 }
 
 
@@ -511,6 +643,10 @@ function hrApplyDashboardFilters() {
   const tokenIndex =
     hrDashboardHeaderIndex("Token");
 
+  const employedIdIndex = hrDashboardResolveHeader([
+    "Employed ID", "Employee ID", "ID Karyawan", "NIK Karyawan"
+  ]);
+
   const categoryIndex =
     hrDashboardHeaderIndex("Kategori IQ Final");
 
@@ -562,7 +698,9 @@ function hrApplyDashboardFilters() {
     const matchSearch =
       !search ||
       name.includes(search) ||
-      token.includes(search);
+      token.includes(search) ||
+      (employedIdIndex >= 0 &&
+        String(row[employedIdIndex] || "").toLowerCase().includes(search));
 
     const matchCategory =
       !selectedCategory ||
@@ -580,9 +718,11 @@ function hrApplyDashboardFilters() {
 
   });
 
-  HR_STATE.filteredPeserta = filtered;
+  const sorted = hrDashboardGetSortedRows(filtered);
+  HR_STATE.filteredPeserta = sorted;
 
-  hrRenderParticipantTable(filtered);
+  hrRenderParticipantTable(sorted);
+  hrDashboardUpdateSortIcons();
 
   hrUpdateTableInformation(filtered.length);
 
@@ -595,6 +735,8 @@ function hrApplyDashboardFilters() {
 
 function hrRenderParticipantTable(data) {
 
+  hrDashboardBindSorting();
+
   const tbody = $("participantTableBody");
 
   if (!tbody) return;
@@ -605,7 +747,7 @@ function hrRenderParticipantTable(data) {
 
     tbody.innerHTML = `
       <tr>
-        <td colspan="${isAdmin ? 7 : 6}" class="empty-state">
+        <td colspan="${isAdmin ? 8 : 7}" class="empty-state">
           Tidak ada peserta yang sesuai dengan filter.
         </td>
       </tr>
@@ -630,6 +772,7 @@ function hrRenderParticipantTable(data) {
     const values = [
       hrDashboardValue(row, "Waktu"),
       hrDashboardValue(row, "Token"),
+      hrDashboardSortValue(row, "Employed ID"),
       hrDashboardValue(row, "Nama"),
       hrDashboardValue(row, "IQ Final"),
       hrDashboardValue(row, "Kategori IQ Final"),
@@ -687,7 +830,7 @@ function hrRenderParticipantTable(data) {
 
       const detailCell = document.createElement("td");
 
-      detailCell.colSpan = 7;
+      detailCell.colSpan = 8;
 
       const detailContainer = document.createElement("div");
 
