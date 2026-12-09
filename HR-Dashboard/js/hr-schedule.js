@@ -466,14 +466,15 @@ function hrScheduleRenderParticipantChoices(){
   host.innerHTML=rows.length?rows.map(p=>{
     const employeeId=String(p.employeeId||"").trim();
     const membership=HR_SCHEDULE_STATE.membershipByEmployeeId[employeeId];
+    const identityLabel=employeeId.startsWith("PST-")?"ID Peserta":"Employee ID";
     if(p.completed){
       const sessionText=membership?.sessionName?` · ${membership.sessionName}`:"";
-      return `<div class="schedule-participant-option is-completed"><span>${hrEscape(p.nama)}<small>${hrEscape(employeeId)} · Sudah tes${hrEscape(sessionText)}</small></span><span class="schedule-participant-completed-badge">TERKUNCI</span></div>`;
+      return `<div class="schedule-participant-option is-completed"><span>${hrEscape(p.nama)}<small>${identityLabel}: ${hrEscape(employeeId)} · Sudah tes${hrEscape(sessionText)}</small></span><span class="schedule-participant-completed-badge">TERKUNCI</span></div>`;
     }
     if(membership){
-      return `<div class="schedule-participant-option is-registered"><span>${hrEscape(p.nama)}<small>${hrEscape(employeeId)} · Sudah terdaftar pada ${hrEscape(membership.sessionName)}</small></span><span class="schedule-participant-registered-badge">TERDAFTAR</span></div>`;
+      return `<div class="schedule-participant-option is-registered"><span>${hrEscape(p.nama)}<small>${identityLabel}: ${hrEscape(employeeId)} · Sudah terdaftar pada ${hrEscape(membership.sessionName)}</small></span><span class="schedule-participant-registered-badge">TERDAFTAR</span></div>`;
     }
-    return `<label class="schedule-participant-option"><input type="checkbox" value="${hrEscape(employeeId)}" ${HR_SCHEDULE_STATE.selectedIds.has(employeeId)?"checked":""}><span>${hrEscape(p.nama)}<small>${hrEscape(employeeId)}</small></span></label>`;
+    return `<label class="schedule-participant-option"><input type="checkbox" value="${hrEscape(employeeId)}" ${HR_SCHEDULE_STATE.selectedIds.has(employeeId)?"checked":""}><span>${hrEscape(p.nama)}<small>${identityLabel}: ${hrEscape(employeeId)}</small></span></label>`;
   }).join(""):'<div class="empty-state">Peserta tidak ditemukan.</div>';
 }
 function hrScheduleUpdateSelectedCount(){const el=$("scheduleSelectedCount");if(el)el.textContent=`${HR_SCHEDULE_STATE.selectedIds.size} peserta dipilih`;}
