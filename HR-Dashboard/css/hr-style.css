@@ -2088,3 +2088,14 @@ html[data-hr-mode="KRT"] .participant-table tr:hover {
   color: #60a5fa;
   font-weight: 700;
 }
+
+/* HR Dashboard update: retake dialog and session completion */
+.schedule-item-done{min-width:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#19c37d;background:rgba(25,195,125,.10);border:1px solid rgba(25,195,125,.35);border-radius:9px;font-size:10px;font-weight:700}
+.schedule-item-done>span{font-size:18px;line-height:1}
+.schedule-item-view{color:#19c37d;background:rgba(25,195,125,.10);border-color:rgba(25,195,125,.35)}
+.schedule-item-view:hover{background:rgba(25,195,125,.22);border-color:#19c37d}
+#scheduleDetail .schedule-detail-dialog{width:min(980px,100%);max-height:88vh;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:var(--shadow-lg)}
+@media(max-width:600px){#scheduleDetail:not([hidden]){padding:12px!important}#scheduleDetail .schedule-detail-dialog{max-height:94vh;padding:12px}.schedule-item-done{min-width:48px}}
+#hrRetakeModal[hidden]{display:none!important}#hrRetakeModal{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,9,20,.78);backdrop-filter:blur(5px)}
+#hrRetakeModal .schedule-modal-container{width:min(520px,100%)}#hrRetakeModal .schedule-modal-body textarea{width:100%;min-height:90px;resize:vertical;border:1px solid var(--border);border-radius:8px;background:var(--bg-secondary);color:var(--text);padding:11px;font:inherit}
+#hrRetakeModal .schedule-modal-actions{justify-content:flex-end;flex-wrap:wrap}
