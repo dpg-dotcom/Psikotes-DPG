@@ -144,15 +144,21 @@ function hrScheduleRender() {
   };
 
   // Kategori Low Average dan seluruh kategori di atasnya memenuhi kriteria.
-  // Kategori borderline/defective/mentally defective tidak memenuhi.
-  const meetsPattern = /^(low average|average|high average|average superior|superior|very superior|gifted|genius)(\b|\s)/;
-  const belowPattern = /(borderline|defective|mentally|mentally retardation|mentally retarded|below average)/;
+  // Dukung label Norma berbahasa Inggris maupun Indonesia. Kategori rendah
+  // diperiksa lebih dahulu agar tidak salah dihitung sebagai memenuhi.
+  const belowPattern = /(borderline|defective|mentally|below average|di bawah rata|dibawah rata|sangat rendah|kurang dari rata|rendah)/;
+  const meetsPattern = /(low average|average|high average|average superior|superior|very superior|gifted|genius|rata-rata bawah|rata rata bawah|rata-rata|rata rata|di atas rata|diatas rata|tinggi)/;
 
-  const meets = completedRows.filter(row => {
+  const classifyCategory = row => {
     const category = categoryOf(row);
-    return meetsPattern.test(category) && !belowPattern.test(category);
-  }).length;
-  const below = completedRows.filter(row => belowPattern.test(categoryOf(row))).length;
+    if (!category) return "";
+    if (belowPattern.test(category)) return "below";
+    if (meetsPattern.test(category)) return "meets";
+    return "";
+  };
+
+  const meets = completedRows.filter(row => classifyCategory(row) === "meets").length;
+  const below = completedRows.filter(row => classifyCategory(row) === "below").length;
   const completedElement = $("pesertaSudahTes");
   if (completedElement) completedElement.textContent = meets.toLocaleString("id-ID");
   const pendingElement = $("pesertaBelumTes");
@@ -243,7 +249,13 @@ async function hrScheduleOpenDetail(id){
           </div>
           <div class="schedule-detail-head-actions">
             <span class="schedule-status">${hrEscape(hrScheduleStatusLabel(r.schedule?.status))}</span>
-            ${canWrite?'<button type="button" class="btn btn-secondary" id="btnDetailGetTokens">Dapatkan Token</button><button type="button" class="btn btn-primary" data-finalize-schedule="'+hrEscape(id)+'">Tandai Selesai</button>':""}
+            ${canWrite
+  ? '<button type="button" class="btn btn-secondary" id="btnDetailGetTokens">Dapatkan Token</button>' +
+    '<button type="button" class="btn btn-primary" data-finalize-schedule="' + hrEscape(id) + '">Tandai Selesai</button>' +
+    (p.length === 0
+      ? '<button type="button" class="btn btn-outline" data-delete-draft-schedule="' + hrEscape(id) + '">Hapus Draft</button>'
+      : '')
+  : ""}
             <button type="button" class="btn btn-close" data-close-schedule-detail aria-label="Tutup detail jadwal">×</button>
           </div>
         </div>
@@ -455,6 +467,59 @@ async function hrScheduleFinalize(scheduleId){
     await hrScheduleOpenDetail(scheduleId);
     hrScheduleNotify(`${result.namaSesi||"Sesi"} berhasil diselesaikan.`);
   }finally{hrHideLoading();}
+}
+async function hrScheduleDeleteDraft(scheduleId) {
+  if (!hrScheduleCanWrite()) {
+    throw new Error("Hanya HR Administrator yang dapat menghapus Draft.");
+  }
+
+  const item = HR_SCHEDULE_STATE.items.find(
+    x => String(x.scheduleId) === String(scheduleId)
+  );
+
+  if (!item) {
+    throw new Error("Draft tidak ditemukan.");
+  }
+
+  if (String(item.status || "").trim() !== "Draft") {
+    throw new Error("Hanya jadwal berstatus Draft yang dapat dihapus.");
+  }
+
+  const confirmed = window.confirm(
+    `Hapus ${hrScheduleSessionName(item)}?\n\n` +
+    "Penghapusan ini tidak dapat dibatalkan. " +
+    "Draft yang masih memiliki data peserta akan ditolak oleh server."
+  );
+
+  if (!confirmed) return;
+
+  hrShowLoading("Menghapus Draft...");
+
+  try {
+    const result = await hrApiRequest(
+      HR_CONFIG.ACTIONS.DELETE_DRAFT,
+      {
+        idToken: HR_STATE.idToken,
+        scheduleId: scheduleId
+      }
+    );
+
+    if (!result || result.ok !== true) {
+      throw new Error(
+        result?.msg || result?.error || "Draft gagal dihapus."
+      );
+    }
+
+    HR_SCHEDULE_STATE.selectedScheduleId = null;
+    HR_SCHEDULE_STATE.currentSchedule = null;
+
+    hrScheduleCloseDetail();
+    await hrScheduleLoad({ force: true });
+
+    hrScheduleNotify("Draft berhasil dihapus.");
+  } finally {
+    hrHideLoading();
+  }
 }
 
 function hrScheduleCloseDetail(){
@@ -1059,6 +1124,14 @@ function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
   });on("scheduleDetail","click",e=>{
   const finalize=e.target.closest("[data-finalize-schedule]");
   if(finalize){e.preventDefault();hrScheduleFinalize(finalize.dataset.finalizeSchedule).catch(err=>hrScheduleNotify(err.message));return;}
+    const deleteDraft = e.target.closest("[data-delete-draft-schedule]");
+  if (deleteDraft) {
+    e.preventDefault();
+    e.stopPropagation();
+    hrScheduleDeleteDraft(deleteDraft.dataset.deleteDraftSchedule)
+      .catch(err => hrScheduleNotify(err.message));
+    return;
+  }
   if(e.target.matches("[data-close-schedule-detail]") || e.target===$("scheduleDetail")){hrScheduleCloseDetail();return;}
   const b=e.target.closest("[data-remove-schedule-detail]");
   if(b)hrScheduleRemoveParticipant(b.dataset.removeScheduleDetail);
@@ -1099,3 +1172,4 @@ document.addEventListener("DOMContentLoaded",()=>{
     if (!HR_SCHEDULE_STATE.lastLoadedAt) hrScheduleLoad({force:false});
   });
 });
+
