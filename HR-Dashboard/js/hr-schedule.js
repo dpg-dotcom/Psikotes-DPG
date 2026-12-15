@@ -7,11 +7,12 @@ function hrScheduleCanRead(){return HR_STATE.isAuthenticated&&hrHasPermission("s
 function hrScheduleCanWrite(){return Boolean(HR_STATE.isAuthenticated && HR_STATE.idToken && hrIsAdmin() && hrHasPermission("schedule.write"));}
 function hrScheduleDateKey(v){if(v instanceof Date){if(Number.isNaN(v.getTime()))return "";return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,"0")}-${String(v.getDate()).padStart(2,"0")}`;}const s=String(v||"").trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const d=new Date(s);return Number.isNaN(d.getTime())?"":`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function hrScheduleSessionName(item){
-  const number=Number(item?.nomorSesi);
-  if(Number.isInteger(number)&&number>0)return `Sesi ${number}`;
+  const official=Number(item?.nomorSesi);
+  if(Number.isInteger(official)&&official>0)return `Sesi ${official}`;
+  const draft=Number(item?.nomorDraft);
+  if(Number.isInteger(draft)&&draft>0)return `Draft #${draft}`;
   const explicit=String(item?.namaSesi||item?.sessionName||item?.sessionLabel||"").trim();
-  if(/^sesi\s+\d+$/i.test(explicit))return explicit.replace(/^sesi/i,"Sesi");
-  return "Sesi belum bernomor";
+  return explicit || "Draft belum bernomor";
 }
 function hrScheduleStatusLabel(status){
   const value=String(status||"").trim();
@@ -190,7 +191,7 @@ function hrScheduleRenderList(){
   const host=$("scheduleList"),count=$("scheduleCount"),label=$("scheduleSelectedDate");
   if(!host)return;
   const selected=HR_SCHEDULE_STATE.selectedDate;
-  const all=[...HR_SCHEDULE_STATE.items].sort((a,b)=>Number(a.nomorSesi||0)-Number(b.nomorSesi||0));
+  const all=[...HR_SCHEDULE_STATE.items].sort((a,b)=>{const ac=hrScheduleIsCompleted(a),bc=hrScheduleIsCompleted(b);if(ac&&bc)return Number(a.nomorSesi||0)-Number(b.nomorSesi||0);if(ac!==bc)return ac?-1:1;return Number(a.nomorDraft||0)-Number(b.nomorDraft||0);});
   let rows=all;
   if(selected)rows=rows.filter(x=>hrScheduleDateKey(x.tanggalTes)===selected);
   if(HR_SCHEDULE_STATE.sessionFilter==="pending")rows=rows.filter(x=>!hrScheduleIsCompleted(x));
@@ -210,9 +211,11 @@ function hrScheduleRenderList(){
         <span><b>${hrEscape(hrScheduleSessionName(x))}</b><small>${hrEscape(x.totalPeserta||0)} peserta${dateText}</small></span>
         <span class="schedule-status">${hrEscape(hrScheduleStatusLabel(x.status))}</span>
       </button>
-      <button type="button" class="schedule-item-view" data-view-schedule="${hrEscape(x.scheduleId)}" aria-label="Lihat detail ${hrEscape(hrScheduleSessionName(x))}" title="Lihat detail sesi">
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>Lihat</span>
-      </button>
+      ${hrScheduleIsCompleted(x)
+        ? `<span class="schedule-item-done" aria-label="Sesi sudah selesai"><span>✓</span><small>Selesai</small></span>`
+        : (hrScheduleCanWrite()
+          ? `<button type="button" class="schedule-item-view" data-finalize-schedule="${hrEscape(x.scheduleId)}" aria-label="Tandai ${hrEscape(hrScheduleSessionName(x))} selesai" title="Tandai sesi selesai"><span>✓</span><small>Selesai</small></button>`
+          : `<span class="schedule-item-done schedule-item-pending"><span>○</span><small>Draft</small></span>`)}
     </article>`;
   }).join(""):'<div class="empty-state">Tidak ada sesi pada filter ini.</div>';
 }
@@ -240,7 +243,7 @@ async function hrScheduleOpenDetail(id){
           </div>
           <div class="schedule-detail-head-actions">
             <span class="schedule-status">${hrEscape(hrScheduleStatusLabel(r.schedule?.status))}</span>
-            ${canWrite?'<button type="button" class="btn btn-secondary" id="btnDetailGetTokens">Dapatkan Token</button>':""}
+            ${canWrite?'<button type="button" class="btn btn-secondary" id="btnDetailGetTokens">Dapatkan Token</button><button type="button" class="btn btn-primary" data-finalize-schedule="'+hrEscape(id)+'">Tandai Selesai</button>':""}
             <button type="button" class="btn btn-close" data-close-schedule-detail aria-label="Tutup detail jadwal">×</button>
           </div>
         </div>
@@ -254,9 +257,9 @@ async function hrScheduleOpenDetail(id){
         </div>`:""}
         <div class="table-container">
           <table>
-            <thead><tr><th>No.</th><th>Employee ID</th><th>Nama Peserta</th>${canWrite?"<th>Aksi</th>":""}</tr></thead>
+            <thead><tr><th>No.</th><th>Employee ID</th><th>Nama Peserta</th><th>Kehadiran</th>${canWrite?"<th>Aksi</th>":""}</tr></thead>
             <tbody>
-              ${p.length?p.map((x,i)=>`<tr class="${x.completed?"schedule-participant-completed":""}"><td>${i+1}</td><td>${hrEscape(x.employeeId)}</td><td><span>${hrEscape(x.nama)}</span>${x.completed?`<small class="schedule-completed-label">Sudah tes · ${hrEscape(hrScheduleSessionName(HR_SCHEDULE_STATE.items.find(item=>String(item.scheduleId)===String(id))||r.schedule||{}))} · nilai tersedia</small>`:""}</td>${canWrite?`<td>${x.completed?'<span class="schedule-completed-lock">Terkunci</span>':`<button type="button" class="btn btn-outline" data-remove-schedule-detail="${hrEscape(x.detailId)}">Hapus</button>`}</td>`:""}</tr>`).join(""):`<tr><td colspan="${canWrite?4:3}" class="empty-state">Belum ada peserta.</td></tr>`}
+              ${p.length?p.map((x,i)=>`<tr class="${x.completed?"schedule-participant-completed":""}"><td>${i+1}</td><td>${hrEscape(x.employeeId)}</td><td><span>${hrEscape(x.nama)}</span>${x.completed?`<small class="schedule-completed-label">Sudah tes · ${hrEscape(hrScheduleSessionName(HR_SCHEDULE_STATE.items.find(item=>String(item.scheduleId)===String(id))||r.schedule||{}))} · nilai tersedia</small>`:""}</td><td>${hrEscape(x.kehadiran||"Belum dicatat")}</td>${canWrite?`<td>${x.completed?'<span class="schedule-completed-lock">Terkunci</span>':`<button type="button" class="btn btn-outline" data-remove-schedule-detail="${hrEscape(x.detailId)}">Hapus</button>`}</td>`:""}</tr>`).join(""):`<tr><td colspan="${canWrite?5:4}" class="empty-state">Belum ada peserta.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -437,6 +440,23 @@ const detailTokenButton=$("btnDetailGetTokens");
     hrScheduleRenderList();
   }catch(e){hrScheduleNotify(e.message);}
 }
+async function hrScheduleFinalize(scheduleId){
+  if(!hrScheduleCanWrite())throw new Error("Hanya HR Administrator yang dapat menyelesaikan sesi.");
+  const item=HR_SCHEDULE_STATE.items.find(x=>String(x.scheduleId)===String(scheduleId));
+  if(!item)throw new Error("Sesi tidak ditemukan.");
+  if(hrScheduleIsCompleted(item))return;
+  const confirmed=window.confirm(`Tandai ${hrScheduleSessionName(item)} sebagai sesi selesai?\n\nNomor Sesi Resmi akan diberikan berdasarkan urutan penyelesaian. Nomor Draft tetap dipertahankan.`);
+  if(!confirmed)return;
+  hrShowLoading("Memfinalisasi sesi...");
+  try{
+    const result=await hrApiRequest(HR_CONFIG.ACTIONS.FINALIZE_SCHEDULE,{idToken:HR_STATE.idToken,scheduleId});
+    if(!result||result.ok!==true)throw new Error(result?.msg||result?.error||"Sesi gagal difinalisasi.");
+    await hrScheduleLoad({force:true});
+    await hrScheduleOpenDetail(scheduleId);
+    hrScheduleNotify(`${result.namaSesi||"Sesi"} berhasil diselesaikan.`);
+  }finally{hrHideLoading();}
+}
+
 function hrScheduleCloseDetail(){
   const host=$("scheduleDetail");
   if(host)host.hidden=true;
@@ -444,8 +464,8 @@ function hrScheduleCloseDetail(){
 }
 
 function hrScheduleNextSessionName(){
-  const max=HR_SCHEDULE_STATE.items.reduce((value,item)=>Math.max(value,Number(item.nomorSesi)||0),0);
-  return `Sesi ${max+1}`;
+  const max=HR_SCHEDULE_STATE.items.reduce((value,item)=>Math.max(value,Number(item.nomorDraft)||0),0);
+  return `Draft #${max+1}`;
 }
 function hrScheduleOpenModal(){
   if(!hrScheduleCanWrite())return;
@@ -1037,27 +1057,20 @@ function hrScheduleBind(){const on=(id,ev,fn)=>$(id)?.addEventListener(ev,fn);
       if(!$("scheduleDetail")?.hidden)hrScheduleCloseDetail();
     }
   });on("scheduleDetail","click",e=>{
-  if(e.target.matches("[data-close-schedule-detail]") || e.target===$("scheduleDetail")){
-    hrScheduleCloseDetail();
-    return;
-  }
+  const finalize=e.target.closest("[data-finalize-schedule]");
+  if(finalize){e.preventDefault();hrScheduleFinalize(finalize.dataset.finalizeSchedule).catch(err=>hrScheduleNotify(err.message));return;}
+  if(e.target.matches("[data-close-schedule-detail]") || e.target===$("scheduleDetail")){hrScheduleCloseDetail();return;}
   const b=e.target.closest("[data-remove-schedule-detail]");
   if(b)hrScheduleRemoveParticipant(b.dataset.removeScheduleDetail);
 });on("btnOpenCreateSchedule","click",hrScheduleOpenModal);on("scheduleList","click",e=>{
-    const view=e.target.closest("[data-view-schedule]");
-    if(view){e.stopPropagation();hrScheduleOpenDetail(view.dataset.viewSchedule);return;}
+    const finalize=e.target.closest("[data-finalize-schedule]");
+    if(finalize){e.stopPropagation();hrScheduleFinalize(finalize.dataset.finalizeSchedule).catch(err=>hrScheduleNotify(err.message));return;}
     const b=e.target.closest("[data-schedule-id]");
     if(!b)return;
     const id=b.dataset.scheduleId;
-    if(String(HR_SCHEDULE_STATE.selectedScheduleId)===String(id)){
-      HR_SCHEDULE_STATE.selectedScheduleId=null;
-      HR_SCHEDULE_STATE.currentSchedule=null;
-      hrScheduleCloseDetail();
-    }else{
-      HR_SCHEDULE_STATE.selectedScheduleId=id;
-      HR_SCHEDULE_STATE.currentSchedule=null;
-    }
+    HR_SCHEDULE_STATE.selectedScheduleId=id;
     hrScheduleRenderList();
+    hrScheduleOpenDetail(id);
   });
   document.querySelectorAll("[data-session-filter]").forEach(button=>button.addEventListener("click",()=>{
     HR_SCHEDULE_STATE.sessionFilter=button.dataset.sessionFilter||"all";
