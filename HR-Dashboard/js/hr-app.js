@@ -59,7 +59,8 @@ const HR_CONFIG = Object.freeze({
   SCHEDULE_DATA: "hrScheduleData",
   SCHEDULE_MEMBERSHIPS: "hrScheduleMemberships",
   CREATE_SCHEDULE: "hrCreateSchedule",
-  FINALIZE_SCHEDULE: "hrFinalizeSchedule"
+  FINALIZE_SCHEDULE: "hrFinalizeSchedule",
+DELETE_DRAFT: "hrDeleteDraft"
 }
 
 });
