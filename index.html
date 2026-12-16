@@ -134,7 +134,7 @@ button{font:inherit;cursor:pointer}.btn{border:0;border-radius:10px;padding:13px
 #completeBtn:disabled{background:#b8cbc7;box-shadow:none}
 #answeredInfo{font-size:12px;color:#7b8c95;margin:10px 0 0}
 #done{text-align:center;padding:34px 20px}
-#done:before{content:"✓";display:grid;place-items:center;width:66px;height:66px;margin:0 auto 18px;border-radius:22px;background:#e7f7f1;color:#009b83;font-size:34px;font-weight:800}
+#doneStatusIcon{display:grid;place-items:center;width:66px;height:66px;margin:0 auto 18px;border-radius:22px;font-size:34px;font-weight:900;line-height:1}#doneStatusIcon.pending{background:#edf4ff;color:#2878d0}#doneStatusIcon.pending:before{content:"…"}#doneStatusIcon.success{background:#e7f7f1;color:#009b83}#doneStatusIcon.success:before{content:"✓"}#doneStatusIcon.error{background:#fff0f0;color:#c74747}#doneStatusIcon.error:before{content:"×"}
 #done h2{font-size:26px;color:#18334b;margin-bottom:9px}
 #done p{font-size:14px;line-height:1.6;color:#687b89}
 #retryBtn{background:linear-gradient(105deg,#2878d0,#4395e5);border-radius:11px;min-width:150px}
@@ -208,7 +208,7 @@ button{font:inherit;cursor:pointer}.btn{border:0;border-radius:10px;padding:13px
 </section>
 <section id="intro" class="hidden"><span class="pill" id="partLabel"></span><h2 id="partName" style="margin-top:12px"></h2><div class="stats"><b>Jumlah soal</b><span>:</span><span id="partCount"></span><b>Waktu</b><span>:</span><span id="partTime"></span><b>Petunjuk</b><span>:</span><span id="partInstruction"></span></div><div class="instructions" id="partHow"></div><div class="example-wrap"><img id="partExampleImage" alt="Contoh soal" hidden><p id="partExampleText"></p></div><button id="beginBtn" class="btn full">Mulai Subtes</button><p class="small" style="text-align:center">Waktu mulai berjalan setelah tombol ditekan.</p></section>
 <section id="quiz" class="hidden"><div class="top"><span id="progress"></span><span id="timer" class="timer">--:--</span></div><div class="bar"><i id="timeBar"></i></div><div id="notice" class="notice hidden"></div><div id="question" class="question"></div><div id="questionImage" class="qimage"></div><div id="options" class="options"></div><div class="nav"><b>Daftar Nomor Soal</b><p class="small">Putih: belum dijawab · Hijau: sudah dijawab</p><div id="navGrid" class="navgrid"></div><div class="actions"><button id="completeBtn" class="btn green" disabled>Selesai &amp; Lanjut</button></div><p id="answeredInfo" class="small"></p></div></section>
-<section id="done" class="hidden"><h2 id="doneTitle">Menyimpan hasil...</h2><p id="doneText" class="muted">Jangan tutup halaman ini.</p><button id="retryBtn" class="btn hidden">Kirim Ulang</button></section>
+<section id="done" class="hidden"><div id="doneStatusIcon" class="pending" role="img" aria-label="Pengiriman sedang diproses"></div><h2 id="doneTitle">Menyimpan hasil...</h2><p id="doneText" class="muted">Jangan tutup halaman ini.</p><button id="retryBtn" class="btn hidden">Kirim Ulang</button></section>
 </div></main>
 
 <div id="subtest-confirm" hidden role="dialog" aria-modal="true" aria-labelledby="subtest-confirm-title">
@@ -250,8 +250,19 @@ function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));win
 function setError(id,msg){$(id).textContent=msg||''}
 async function api(action, data={}){
  if(!API_URL || API_URL.includes('PASTE_URL')) throw new Error('URL deployment API V2 belum diatur.');
- const response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...data})});
- const result=await response.json(); if(!result || result.ok===false) throw new Error(result?.msg||'Permintaan gagal.'); return result;
+ let response;
+ try {
+  response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...data}),cache:'no-store'});
+ } catch(networkError) {
+  throw new Error('Tidak dapat terhubung ke server. Periksa koneksi internet lalu coba lagi.');
+ }
+ const raw=await response.text();
+ let result;
+ try { result=JSON.parse(raw); }
+ catch(_) { throw new Error('Server mengirim respons yang tidak valid (HTTP '+response.status+'). Hubungi administrator.'); }
+ if(!response.ok) throw new Error('Server mengalami gangguan (HTTP '+response.status+'). '+(result?.msg||''));
+ if(!result || result.ok===false) throw new Error(result?.msg||'Permintaan gagal diproses server.');
+ return result;
 }
 function formatTime(sec){sec=Math.max(0,Math.floor(sec));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
 function subtestById(id){return session.subtes.findIndex(s=>Number(s.id)===Number(id))}
@@ -422,19 +433,24 @@ async function completeCurrentSubtest(expired=false){
   queueAutosave();
  }
 }
-function showDoneSuccess(byViolation){$('doneTitle').textContent='Tes selesai';$('doneText').textContent='Terima kasih banyak atas waktu dan partisipasinya 😊';$('retryBtn').classList.add('hidden');exitFullscreen()}
+function setDoneStatus(status){
+ const icon=$('doneStatusIcon');
+ icon.className=status;
+ icon.setAttribute('aria-label',status==='success'?'Pengiriman berhasil':status==='error'?'Pengiriman gagal':'Pengiriman sedang diproses');
+}
+function showDoneSuccess(byViolation){setDoneStatus('success');$('doneTitle').textContent='Tes selesai';$('doneText').textContent='Jawaban berhasil dikirim dan disimpan. Terima kasih atas partisipasinya.';$('retryBtn').classList.add('hidden');exitFullscreen()}
 async function submitTest(){
  if(submitting||autoSubmitted)return;
  active=false;clearInterval(timerInterval);clearInterval(autosaveInterval);
  clearTimeout(autosaveDebounce);
  show('done');
+ setDoneStatus('pending');
  $('doneTitle').textContent='Menyimpan hasil tes...';
- $('doneText').textContent='Mohon jangan tutup halaman ini.';
+ $('doneText').textContent='Mohon jangan tutup halaman ini. Sistem sedang memverifikasi penyimpanan jawaban.';
  $('retryBtn').classList.add('hidden');
  submitting=true;
  try{
-  // Backend menilai snapshot yang tersimpan di SessionStore, bukan payload browser.
-  // Karena itu seluruh jawaban terakhir wajib selesai di-autosave sebelum submit.
+  // Pastikan snapshot jawaban terakhir tersimpan sebelum proses finalisasi.
   await flushPendingAnswers();
   if(autoSubmitted)return;
   const r=await api('submit',{token,answers:{},violations:Number(violations||0),forcedByViolation:Number(violations||0)>=MAX_VIOLATIONS});
@@ -442,8 +458,10 @@ async function submitTest(){
   showDoneSuccess(Number(violations||0)>=MAX_VIOLATIONS||r?.terminated===true);
  }catch(e){
   submitting=false;
+  setDoneStatus('error');
   $('doneTitle').textContent='Pengiriman belum berhasil';
-  $('doneText').textContent='Koneksi belum berhasil menyelesaikan tes. Silakan tekan tombol untuk mencoba kembali.';
+  // Tampilkan pesan server yang sebenarnya agar penyebab tidak tertutup pesan generik.
+  $('doneText').textContent=(e&&e.message?e.message:'Terjadi kesalahan yang belum diketahui.')+' Jawaban tetap tersimpan pada perangkat/server autosave jika autosave sebelumnya berhasil. Tekan Coba Lagi untuk mengulangi pengiriman.';
   $('retryBtn').textContent='Coba Lagi';
   $('retryBtn').classList.remove('hidden');
   $('retryBtn').onclick=submitTest;
