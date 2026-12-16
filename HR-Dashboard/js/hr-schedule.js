@@ -272,9 +272,9 @@ async function hrScheduleOpenDetail(id){
         </div>`:""}
         <div class="table-container">
           <table>
-            <thead><tr><th>No.</th><th>Employee ID</th><th>Nama Peserta</th><th>Kehadiran</th>${canWrite?"<th>Aksi</th>":""}</tr></thead>
+            <thead><tr><th>No.</th><th>Employee ID</th><th>Nama Peserta</th><th>Status Tes</th>${canWrite?"<th>Aksi</th>":""}</tr></thead>
             <tbody>
-              ${p.length?p.map((x,i)=>`<tr class="${x.completed?"schedule-participant-completed":""}"><td>${i+1}</td><td>${hrEscape(x.employeeId)}</td><td><span>${hrEscape(x.nama)}</span>${x.completed?`<small class="schedule-completed-label">Sudah tes · ${hrEscape(hrScheduleSessionName(HR_SCHEDULE_STATE.items.find(item=>String(item.scheduleId)===String(id))||r.schedule||{}))} · nilai tersedia</small>`:""}</td><td>${hrEscape(x.kehadiran||"Belum dicatat")}</td>${canWrite?`<td>${x.completed?'<span class="schedule-completed-lock">Terkunci</span>':`<button type="button" class="btn btn-outline" data-remove-schedule-detail="${hrEscape(x.detailId)}">Hapus</button>`}</td>`:""}</tr>`).join(""):`<tr><td colspan="${canWrite?5:4}" class="empty-state">Belum ada peserta.</td></tr>`}
+              ${p.length?p.map((x,i)=>`<tr class="${x.completed?"schedule-participant-completed":""}"><td>${i+1}</td><td>${hrEscape(x.employeeId)}</td><td><span>${hrEscape(x.nama)}</span>${x.completed?`<small class="schedule-completed-label">Sudah menyelesaikan tes · ${hrEscape(hrScheduleSessionName(HR_SCHEDULE_STATE.items.find(item=>String(item.scheduleId)===String(id))||r.schedule||{}))}</small>`:""}</td><td>${x.completed?'<span class="schedule-completed-lock">Sudah Tes</span>':(x.hasToken?'<span>Belum Selesai</span>':'<span>Belum Tes</span>')}</td>${canWrite?`<td>${x.completed?'<span class="schedule-completed-lock">Terkunci</span>':`<button type="button" class="btn btn-outline" data-remove-schedule-detail="${hrEscape(x.detailId)}">Hapus</button>`}</td>`:""}</tr>`).join(""):`<tr><td colspan="${canWrite?5:4}" class="empty-state">Belum ada peserta.</td></tr>`}
             </tbody>
           </table>
         </div>
