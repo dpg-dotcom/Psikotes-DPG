@@ -237,8 +237,9 @@ async function hrScheduleOpenDetail(id){
     hrScheduleEnsureManageTableStyles();
     const p=Array.isArray(r.participants)?r.participants:[];
     const canWrite=hrScheduleCanWrite() && String(r.schedule?.status||"") === "Draft";
-    // Tombol tetap tersedia untuk meminta penghapusan. Backend memeriksa
-    // setiap peserta dan menolak jika minimal satu peserta sudah mulai tes.
+    // Tombol Hapus selalu ditampilkan pada Draft. Penghapusan dikunci hanya
+    // jika seluruh peserta yang terdaftar sudah menyelesaikan tes.
+    const draftHasStartedParticipant=p.some(x=>Boolean(x.completed) || (x.hasToken && String(x.tokenStatus||"").toLowerCase() !== "baru"));
     const currentIds=new Set(p.map(x=>String(x.employeeId)));
     host.hidden=false;
     document.body.classList.add("schedule-detail-open");
@@ -255,7 +256,7 @@ async function hrScheduleOpenDetail(id){
   ? '<button type="button" class="btn btn-secondary" id="btnDetailGetTokens">Dapatkan Token</button>' +
     '<button type="button" class="btn btn-primary" data-finalize-schedule="' + hrEscape(id) + '">Tandai Selesai</button>' +
     '<button type="button" class="btn btn-outline" data-delete-draft-schedule="' + hrEscape(id) + '" ' +
-      'title="Hapus Draft — server akan memeriksa status seluruh peserta"' +
+      (draftHasStartedParticipant ? 'disabled aria-disabled="true" title="Tidak dapat dihapus karena ada peserta yang sudah memulai tes."' : 'title="Hapus Draft"') +
       '>Hapus Draft</button>'
   : ""}
             <button type="button" class="btn btn-close" data-close-schedule-detail aria-label="Tutup detail jadwal">×</button>
@@ -301,6 +302,11 @@ const detailTokenButton=$("btnDetailGetTokens");
   const available = HR_SCHEDULE_STATE.participants.filter(
     x => !currentIds.has(String(x.employeeId))
   );
+  const availableById = new Map(available.map(person => [String(person.employeeId), person]));
+  const membershipForOtherSchedule = employeeId => {
+    const membership = HR_SCHEDULE_STATE.membershipByEmployeeId?.[String(employeeId)];
+    return membership && String(membership.scheduleId) !== String(id) ? membership : null;
+  };
 
   function selectParticipant(person) {
     selectedEmployeeId = String(person.employeeId);
@@ -327,7 +333,7 @@ const detailTokenButton=$("btnDetailGetTokens");
     );
 
     const exact = matches.filter(
-      x => normalize(x.nama) === query && !x.completed
+      x => normalize(x.nama) === query && !x.completed && !membershipForOtherSchedule(x.employeeId)
     );
 
     // Nama lengkap yang cocok secara unik dipilih otomatis.
@@ -345,6 +351,14 @@ const detailTokenButton=$("btnDetailGetTokens");
                   ${hrEscape(person.nama)}
                 </span>
                 <small>Sudah tes · Terkunci</small>
+              </div>`;
+          }
+          const otherMembership = membershipForOtherSchedule(person.employeeId);
+          if (otherMembership) {
+            return `
+              <div class="schedule-search-option is-completed" aria-disabled="true">
+                <span class="schedule-search-name">${hrEscape(person.nama)}</span>
+                <small>Sudah terdaftar pada ${hrEscape(otherMembership.sessionName || 'Draft lain')} · Hapus dari Draft tersebut terlebih dahulu</small>
               </div>`;
           }
 
@@ -431,9 +445,14 @@ const detailTokenButton=$("btnDetailGetTokens");
         );
       }
 
-      // Perbarui hanya detail Draft yang sedang dibuka. Jangan muat ulang
-      // seluruh daftar jadwal, master peserta, dan membership untuk satu perubahan.
-      HR_SCHEDULE_STATE.lastLoadedAt = Date.now();
+      // Update membership lokal agar peserta langsung terkunci dari Draft lain.
+      HR_SCHEDULE_STATE.membershipByEmployeeId[String(employeeId)] = {
+        scheduleId: id,
+        sessionName: hrScheduleSessionName(HR_SCHEDULE_STATE.items.find(x => String(x.scheduleId) === String(id)) || {}),
+        completed: false
+      };
+      // Ambil ulang hanya detail Draft aktif; jangan muat ulang seluruh
+      // daftar jadwal, master peserta, dan membership untuk satu perubahan.
       await hrScheduleOpenDetail(id);
 
       hrScheduleNotify(
@@ -568,9 +587,16 @@ async function hrScheduleDeleteDraft(scheduleId) {
     throw new Error("Hanya jadwal berstatus Draft yang dapat dihapus.");
   }
 
+  const currentParticipants=Array.isArray(HR_SCHEDULE_STATE.currentSchedule?.participants)
+    ? HR_SCHEDULE_STATE.currentSchedule.participants : [];
+  const draftHasStartedParticipant=currentParticipants.some(x=>Boolean(x.completed) || (x.hasToken && String(x.tokenStatus||"").toLowerCase() !== "baru"));
+  if(draftHasStartedParticipant){
+    throw new Error("Draft tidak dapat dihapus karena minimal satu peserta sudah memulai atau menyelesaikan tes.");
+  }
+
   const confirmed = await hrScheduleConfirmAction({
     title:"Hapus Draft?",
-    message:`Hapus ${hrScheduleSessionName(item)}? Seluruh peserta, token/barcode, serta progres dan hasil tes terkait Draft akan dihapus. Identitas peserta di master tetap disimpan. Penghapusan ditolak jika minimal satu peserta sudah mulai atau menyelesaikan tes.`,
+    message:`Hapus ${hrScheduleSessionName(item)}? Seluruh peserta akan dilepas dan token baru yang terkait akan dihapus. Master identitas peserta tetap disimpan. Draft tidak dapat dihapus jika minimal satu peserta sudah memulai tes. Tindakan ini tidak dapat dibatalkan.`,
     confirmText:"Ya, Hapus Draft",
     danger:true
   });
@@ -676,7 +702,31 @@ async function hrScheduleCreate(){
     if(!r.ok)throw new Error(r.msg||r.error||"Jadwal gagal disimpan.");
     HR_SCHEDULE_STATE.selectedDate=null;
     HR_SCHEDULE_STATE.selectedScheduleId=r.scheduleId||null;
-    await hrScheduleLoad({force:true});
+    // Update daftar sesi secara lokal dari respons create; hindari memuat
+    // ulang seluruh jadwal, master peserta, dan membership setelah membuat Draft.
+    if (r.scheduleId) {
+      const createdItem = {
+        scheduleId: r.scheduleId,
+        nomorDraft: Number(r.nomorDraft) || null,
+        nomorSesi: null,
+        namaSesi: r.namaSesi || (Number(r.nomorDraft) ? `Draft #${r.nomorDraft}` : 'Draft'),
+        status: 'Draft',
+        tanggalTes: '',
+        totalPeserta: Number(r.totalPeserta) || employeeIds.length
+      };
+      HR_SCHEDULE_STATE.items = [createdItem, ...HR_SCHEDULE_STATE.items.filter(x => String(x.scheduleId) !== String(r.scheduleId))];
+      employeeIds.forEach(employeeId => {
+        const person = HR_SCHEDULE_STATE.participants.find(x => String(x.employeeId) === String(employeeId));
+        HR_SCHEDULE_STATE.membershipByEmployeeId[String(employeeId)] = {
+          scheduleId: r.scheduleId,
+          sessionName: createdItem.namaSesi,
+          completed: Boolean(person?.completed)
+        };
+      });
+      HR_SCHEDULE_STATE.lastLoadedAt = Date.now();
+      hrScheduleRenderParticipantChoices();
+      hrScheduleRenderList();
+    }
     if(status){status.className="schedule-create-feedback is-success";status.innerHTML='<span aria-hidden="true">✓</span> Jadwal berhasil disimpan. Detail jadwal akan dibuka...';}
     if(btn){btn.innerHTML='<span aria-hidden="true">✓</span><span>Berhasil</span>';btn.classList.remove("is-loading");btn.classList.add("is-success");}
     hrScheduleCloseModal();
@@ -914,9 +964,6 @@ function hrScheduleOpenManageParticipants(){
       try{
         const res=await hrApiRequest("hrAddScheduleParticipant",{idToken:HR_STATE.idToken,scheduleId:HR_SCHEDULE_STATE.selectedScheduleId,employeeId});
         if(!res.ok)throw new Error(res.msg||res.error||"Gagal menambahkan peserta.");
-        // Hanya ambil ulang detail sesi aktif; daftar jadwal dan master peserta
-        // tetap menggunakan cache yang sudah dimuat.
-        HR_SCHEDULE_STATE.lastLoadedAt = Date.now();
         await hrScheduleOpenDetail(HR_SCHEDULE_STATE.selectedScheduleId);
         hrScheduleOpenManageParticipants();
         hrScheduleNotify("Peserta berhasil ditambahkan ke jadwal.");
@@ -1146,8 +1193,6 @@ async function hrScheduleRemoveParticipant(detailId){
   try{
     const res=await hrApiRequest("hrRemoveScheduleParticipant",{idToken:HR_STATE.idToken,detailId});
     if(!res.ok)throw new Error(res.msg||res.error||"Gagal menghapus peserta dari jadwal.");
-    // Muat hanya detail sesi aktif; jangan reload seluruh jadwal/master peserta.
-    HR_SCHEDULE_STATE.lastLoadedAt = Date.now();
     await hrScheduleOpenDetail(HR_SCHEDULE_STATE.selectedScheduleId);
     if(!$("scheduleActionModal")?.hidden)hrScheduleOpenManageParticipants();
     hrScheduleNotify("Peserta berhasil dihapus dari jadwal.");
