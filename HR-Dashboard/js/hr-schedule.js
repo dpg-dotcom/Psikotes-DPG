@@ -237,6 +237,9 @@ async function hrScheduleOpenDetail(id){
     hrScheduleEnsureManageTableStyles();
     const p=Array.isArray(r.participants)?r.participants:[];
     const canWrite=hrScheduleCanWrite() && String(r.schedule?.status||"") === "Draft";
+    // Tombol Hapus selalu ditampilkan pada Draft. Penghapusan dikunci hanya
+    // jika seluruh peserta yang terdaftar sudah menyelesaikan tes.
+    const allParticipantsCompleted=p.length>0 && p.every(x=>Boolean(x.completed));
     const currentIds=new Set(p.map(x=>String(x.employeeId)));
     host.hidden=false;
     document.body.classList.add("schedule-detail-open");
@@ -252,9 +255,9 @@ async function hrScheduleOpenDetail(id){
             ${canWrite
   ? '<button type="button" class="btn btn-secondary" id="btnDetailGetTokens">Dapatkan Token</button>' +
     '<button type="button" class="btn btn-primary" data-finalize-schedule="' + hrEscape(id) + '">Tandai Selesai</button>' +
-    (p.length === 0
-      ? '<button type="button" class="btn btn-outline" data-delete-draft-schedule="' + hrEscape(id) + '">Hapus Draft</button>'
-      : '')
+    '<button type="button" class="btn btn-outline" data-delete-draft-schedule="' + hrEscape(id) + '" ' +
+      (allParticipantsCompleted ? 'disabled aria-disabled="true" title="Tidak dapat dihapus karena seluruh peserta sudah menyelesaikan tes."' : 'title="Hapus Draft"') +
+      '>Hapus Draft</button>'
   : ""}
             <button type="button" class="btn btn-close" data-close-schedule-detail aria-label="Tutup detail jadwal">×</button>
           </div>
@@ -479,32 +482,53 @@ function hrScheduleConfirmAction({title="Konfirmasi", message="Apakah Anda yakin
       </section>`;
     overlay.querySelector("#scheduleActionConfirmTitle").textContent=title;
     overlay.querySelector("#scheduleActionConfirmText").textContent=message;
-    overlay.querySelector('[data-action-confirm="yes"]').textContent=confirmText;
 
+    const yesButton=overlay.querySelector('[data-action-confirm="yes"]');
+    const noButton=overlay.querySelector('[data-action-confirm="no"]');
+    const closeButton=overlay.querySelector(".schedule-action-confirm-close");
+    yesButton.textContent=confirmText;
+
+    let settled=false;
     const finish=value=>{
-      if(!overlay.isConnected)return;
-      overlay.remove();
+      if(settled)return;
+      settled=true;
       document.removeEventListener("keydown",onKey,true);
+      overlay.remove();
       HR_SCHEDULE_ACTION_CONFIRM_PROMISE=null;
       resolve(value);
     };
     const onKey=e=>{
       if(e.key==="Escape"){
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         finish(false);
       }
     };
-    overlay.addEventListener("click",e=>{
-      if(e.target===overlay || e.target.closest(".schedule-action-confirm-close")){
-        finish(false); return;
-      }
-      const action=e.target.closest("[data-action-confirm]");
-      if(action)finish(action.dataset.actionConfirm==="yes");
+
+    // Listener dipasang langsung pada tombol agar tidak bergantung pada
+    // bubbling/delegasi event dari elemen overlay.
+    yesButton.addEventListener("click",e=>{
+      e.preventDefault();
+      e.stopPropagation();
+      finish(true);
     });
+    noButton.addEventListener("click",e=>{
+      e.preventDefault();
+      e.stopPropagation();
+      finish(false);
+    });
+    closeButton.addEventListener("click",e=>{
+      e.preventDefault();
+      e.stopPropagation();
+      finish(false);
+    });
+    overlay.addEventListener("click",e=>{
+      if(e.target===overlay)finish(false);
+    });
+
     document.addEventListener("keydown",onKey,true);
     document.body.appendChild(overlay);
-    overlay.querySelector('[data-action-confirm="yes"]')?.focus();
+    requestAnimationFrame(()=>yesButton.focus());
   });
   return HR_SCHEDULE_ACTION_CONFIRM_PROMISE;
 }
@@ -546,9 +570,16 @@ async function hrScheduleDeleteDraft(scheduleId) {
     throw new Error("Hanya jadwal berstatus Draft yang dapat dihapus.");
   }
 
+  const currentParticipants=Array.isArray(HR_SCHEDULE_STATE.currentSchedule?.participants)
+    ? HR_SCHEDULE_STATE.currentSchedule.participants : [];
+  const allParticipantsCompleted=currentParticipants.length>0 && currentParticipants.every(x=>Boolean(x.completed));
+  if(allParticipantsCompleted){
+    throw new Error("Draft tidak dapat dihapus karena seluruh peserta sudah menyelesaikan tes.");
+  }
+
   const confirmed = await hrScheduleConfirmAction({
     title:"Hapus Draft?",
-    message:`Hapus ${hrScheduleSessionName(item)}? Penghapusan ini tidak dapat dibatalkan. Draft yang masih memiliki data peserta akan ditolak oleh server.`,
+    message:`Hapus ${hrScheduleSessionName(item)}? Penghapusan ini tidak dapat dibatalkan. Draft tidak dapat dihapus jika seluruh peserta sudah menyelesaikan tes.`,
     confirmText:"Ya, Hapus Draft",
     danger:true
   });
@@ -724,6 +755,7 @@ function hrScheduleEnsureManageTableStyles(){
     .schedule-action-confirm-heading h4{padding-top:2px}
     .schedule-action-confirm-close{flex:0 0 32px;width:32px;height:32px;display:grid;place-items:center;border:1px solid rgba(174,189,209,.25);border-radius:9px;background:rgba(255,255,255,.05);color:#edf4ff;font-size:23px;line-height:1;cursor:pointer}
     .schedule-action-confirm-close:hover{background:rgba(255,255,255,.12)}
+    [data-delete-draft-schedule]:disabled{opacity:.42!important;cursor:not-allowed!important;filter:saturate(.35)}
     @keyframes scheduleConfirmPop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
     .schedule-participant-option.is-registered{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;background:rgba(59,130,246,.12)!important;border:1px solid rgba(96,165,250,.42)!important;color:#dbeafe!important}
     .schedule-participant-option.is-registered>span:first-child{min-width:0;flex:1}
