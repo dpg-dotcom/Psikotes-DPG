@@ -6,6 +6,9 @@
 
 "use strict";
 
+let HR_DASHBOARD_PAGE_SIZE = 15;
+let HR_DASHBOARD_PAGE = 1;
+
 
 /* =========================================================
    01. DASHBOARD CONFIGURATION
@@ -750,10 +753,16 @@ function hrApplyDashboardFilters() {
   const sorted = hrDashboardGetSortedRows(filtered);
   HR_STATE.filteredPeserta = sorted;
 
-  hrRenderParticipantTable(sorted);
-  hrDashboardUpdateSortIcons();
+  const pageSize = HR_DASHBOARD_PAGE_SIZE;
+  const totalPages = pageSize === "all" ? 1 : Math.max(1, Math.ceil(sorted.length / pageSize));
+  HR_DASHBOARD_PAGE = Math.min(Math.max(1, HR_DASHBOARD_PAGE), totalPages);
+  const start = pageSize === "all" ? 0 : (HR_DASHBOARD_PAGE - 1) * pageSize;
+  const pageRows = pageSize === "all" ? sorted : sorted.slice(start, start + pageSize);
 
+  hrRenderParticipantTable(pageRows, start);
+  hrDashboardUpdateSortIcons();
   hrUpdateTableInformation(filtered.length);
+  hrRenderParticipantPagination(filtered.length, totalPages);
 
 }
 
@@ -762,7 +771,7 @@ function hrApplyDashboardFilters() {
    12. RENDER PARTICIPANT TABLE
 ========================================================= */
 
-function hrRenderParticipantTable(data) {
+function hrRenderParticipantTable(data, pageOffset = 0) {
 
   hrDashboardBindSorting();
 
@@ -794,7 +803,8 @@ function hrRenderParticipantTable(data) {
 
   const fragment = document.createDocumentFragment();
 
-  data.forEach((row, index) => {
+  data.forEach((row, localIndex) => {
+    const index = pageOffset + localIndex;
 
     const tr = document.createElement("tr");
 
@@ -2148,6 +2158,43 @@ function hrCancelAnswerCorrection(detailRow, row) {
 
 
 /* =========================================================
+   PARTICIPANT TABLE PAGINATION
+========================================================= */
+function hrRenderParticipantPagination(totalRows, totalPages) {
+  const host = $("participantPagination");
+  if (!host) return;
+  const options = [10, 15, 20, 50, 100, "all"];
+  host.innerHTML = `
+    <div class="participant-pagination-inner" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 0">
+      <label style="display:flex;align-items:center;gap:8px;color:var(--text-muted,#9fb0c5);font-size:13px">
+        Tampilkan
+        <select id="participantPageSize" aria-label="Jumlah hasil per halaman" style="padding:7px 10px;border:1px solid rgba(148,163,184,.3);border-radius:8px;background:#17263d;color:#edf4ff">
+          ${options.map(value => `<option value="${value}" ${String(HR_DASHBOARD_PAGE_SIZE)===String(value)?"selected":""}>${value==="all"?"Semua":value}</option>`).join("")}
+        </select>
+        data
+      </label>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button type="button" class="btn btn-secondary" id="participantPrevPage" ${HR_DASHBOARD_PAGE<=1?"disabled":""}>‹ Sebelumnya</button>
+        <span style="font-size:13px;color:var(--text-muted,#9fb0c5)">Halaman ${totalRows?HR_DASHBOARD_PAGE:0} / ${totalRows?totalPages:0}</span>
+        <button type="button" class="btn btn-secondary" id="participantNextPage" ${HR_DASHBOARD_PAGE>=totalPages?"disabled":""}>Berikutnya ›</button>
+      </div>
+    </div>`;
+  $("participantPageSize")?.addEventListener("change", event => {
+    HR_DASHBOARD_PAGE_SIZE = event.target.value === "all" ? "all" : Number(event.target.value);
+    HR_DASHBOARD_PAGE = 1;
+    hrApplyDashboardFilters();
+  });
+  $("participantPrevPage")?.addEventListener("click", () => {
+    HR_DASHBOARD_PAGE = Math.max(1, HR_DASHBOARD_PAGE - 1);
+    hrApplyDashboardFilters();
+  });
+  $("participantNextPage")?.addEventListener("click", () => {
+    HR_DASHBOARD_PAGE = Math.min(totalPages, HR_DASHBOARD_PAGE + 1);
+    hrApplyDashboardFilters();
+  });
+}
+
+/* =========================================================
    15. TABLE INFORMATION
 ========================================================= */
 
@@ -2157,9 +2204,12 @@ function hrUpdateTableInformation(count) {
 
   if (!element) return;
 
+  const pageSize = HR_DASHBOARD_PAGE_SIZE;
+  const start = count ? (pageSize === "all" ? 1 : (HR_DASHBOARD_PAGE - 1) * pageSize + 1) : 0;
+  const end = pageSize === "all" ? count : Math.min(count, HR_DASHBOARD_PAGE * pageSize);
   element.textContent =
-    `Menampilkan ${hrFormatNumber(count)} dari ` +
-    `${hrFormatNumber(HR_STATE.peserta.length)} peserta`;
+    `Menampilkan ${hrFormatNumber(start)}–${hrFormatNumber(end)} dari ` +
+    `${hrFormatNumber(count)} peserta`;
 
 }
 
@@ -2169,6 +2219,7 @@ function hrUpdateTableInformation(count) {
 ========================================================= */
 
 function hrResetDashboardFilters() {
+  HR_DASHBOARD_PAGE = 1;
 
   const search = $("searchInput");
   const category = $("filterKategori");
