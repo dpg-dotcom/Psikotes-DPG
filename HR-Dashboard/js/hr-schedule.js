@@ -121,7 +121,13 @@ function hrScheduleRender() {
   const canWrite = hrScheduleCanWrite();
 
   const admin = $("scheduleAdminActions");
-  if (admin) admin.hidden = !canWrite;
+  if (admin) admin.hidden = false;
+  const createScheduleButton = $("btnOpenCreateSchedule");
+  if (createScheduleButton) {
+    createScheduleButton.disabled = false;
+    createScheduleButton.setAttribute("aria-disabled", String(!canWrite));
+    createScheduleButton.style.opacity = canWrite ? "1" : ".72";
+  }
 
   const viewerNote = $("scheduleViewerNote");
   if (viewerNote) viewerNote.hidden = canWrite;
@@ -579,11 +585,35 @@ function hrScheduleConfirmAction({title="Konfirmasi", message="Apakah Anda yakin
   return HR_SCHEDULE_ACTION_CONFIRM_PROMISE;
 }
 
+function hrScheduleShowIncompleteTestModal(participants){
+  const names=(participants||[]).map(p=>p.nama||p.name||p.employeeId||"Peserta").slice(0,12);
+  const remaining=(participants||[]).length-names.length;
+  const overlay=document.createElement("div");
+  overlay.id="hrIncompleteTestModal";
+  overlay.style.cssText="position:fixed;inset:0;z-index:15001;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,8,19,.78)";
+  overlay.innerHTML=`<section role="dialog" aria-modal="true" aria-labelledby="hrIncompleteTestTitle" style="width:min(480px,100%);padding:26px;border:1px solid rgba(248,113,113,.35);border-radius:18px;background:#17263d;color:#edf4ff;box-shadow:0 24px 70px rgba(0,0,0,.5)">
+    <div style="width:52px;height:52px;margin:0 auto 14px;border-radius:16px;display:grid;place-items:center;background:rgba(248,113,113,.13);color:#f87171;font-size:25px">!</div>
+    <h3 id="hrIncompleteTestTitle" style="margin:0 0 9px;text-align:center">Sesi Belum Bisa Diselesaikan</h3>
+    <p style="margin:0 0 12px;color:#b8c7d9;text-align:center;line-height:1.6;font-size:14px">Masih ada <strong style="color:#fff">${(participants||[]).length} peserta</strong> yang belum menyelesaikan tes. Sesi hanya dapat diselesaikan setelah seluruh peserta menyelesaikan psikotes.</p>
+    <ul style="margin:0 0 12px;padding-left:22px;color:#d8e3f1;font-size:13px;line-height:1.7">${names.map(n=>`<li>${hrEscape(n)}</li>`).join("")}${remaining>0?`<li>dan ${remaining} peserta lainnya</li>`:""}</ul>
+    <div style="display:flex;justify-content:center"><button type="button" class="btn btn-primary" data-close-incomplete-test> Mengerti </button></div>
+  </section>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener("click",e=>{if(e.target===overlay||e.target.closest("[data-close-incomplete-test]"))overlay.remove();});
+}
+
 async function hrScheduleFinalize(scheduleId){
   if(!hrScheduleCanWrite())throw new Error("Hanya HR Administrator yang dapat menyelesaikan sesi.");
   const item=HR_SCHEDULE_STATE.items.find(x=>String(x.scheduleId)===String(scheduleId));
   if(!item)throw new Error("Sesi tidak ditemukan.");
   if(hrScheduleIsCompleted(item))return;
+  const latest=await hrApiRequest(HR_CONFIG.ACTIONS.SCHEDULE_DATA,{idToken:HR_STATE.idToken,scheduleId});
+  if(!latest||latest.ok!==true)throw new Error(latest?.msg||latest?.error||"Status peserta tidak dapat diverifikasi.");
+  const incomplete=(Array.isArray(latest.participants)?latest.participants:[]).filter(p=>!p.completed);
+  if(incomplete.length){
+    hrScheduleShowIncompleteTestModal(incomplete);
+    return;
+  }
   const confirmed=await hrScheduleConfirmAction({
     title:"Selesaikan Sesi?",
     message:`Tandai ${hrScheduleSessionName(item)} sebagai sesi selesai? Nomor Sesi Resmi akan diberikan berdasarkan urutan penyelesaian. Nomor Draft tetap dipertahankan.`,
@@ -672,7 +702,10 @@ function hrScheduleNextSessionName(){
   return `Draft #${max+1}`;
 }
 function hrScheduleOpenModal(){
-  if(!hrScheduleCanWrite())return;
+  if(!hrScheduleCanWrite()){
+    hrScheduleShowAccessDenied("menambahkan jadwal psikotes");
+    return;
+  }
   HR_SCHEDULE_STATE.selectedIds.clear();
   const modal=$("scheduleCreateModal");if(!modal)return;
   const sessionInput=$("scheduleDateInput");
