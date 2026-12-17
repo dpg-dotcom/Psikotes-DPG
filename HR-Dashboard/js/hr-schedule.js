@@ -39,6 +39,25 @@ function hrScheduleFormatDate(value){
   return d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
 }
 function hrScheduleNotify(msg){const el=$("scheduleMessage");if(el)el.textContent=msg||"";}
+
+function hrScheduleShowAccessDenied(action){
+  const existing=$("hrViewerAccessModal");
+  if(existing)existing.remove();
+  const modal=document.createElement("div");
+  modal.id="hrViewerAccessModal";
+  modal.style.cssText="position:fixed;inset:0;z-index:15000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,8,19,.76);";
+  modal.innerHTML=`<section role="dialog" aria-modal="true" aria-labelledby="hrViewerAccessTitle" style="width:min(430px,100%);padding:26px;border:1px solid rgba(126,157,196,.28);border-radius:18px;background:#17263d;color:#edf4ff;box-shadow:0 24px 70px rgba(0,0,0,.5);text-align:center">
+    <div aria-hidden="true" style="width:54px;height:54px;margin:0 auto 14px;border-radius:16px;display:grid;place-items:center;background:rgba(212,175,55,.13);color:#d4af37;font-size:26px">ⓘ</div>
+    <h3 id="hrViewerAccessTitle" style="margin:0 0 9px;font-size:19px">Akses Tidak Diizinkan</h3>
+    <p style="margin:0;color:#b8c7d9;line-height:1.65;font-size:14px">Akun HR Viewer tidak memiliki izin untuk <strong style="color:#fff">${hrEscape(action)}</strong>. Fitur ini hanya dapat digunakan oleh HR Administrator.</p>
+    <button type="button" class="btn btn-primary" data-close-viewer-access style="margin-top:20px;min-width:110px">Mengerti</button>
+  </section>`;
+  document.body.appendChild(modal);
+  modal.addEventListener("click",event=>{
+    if(event.target===modal||event.target.closest("[data-close-viewer-access]"))modal.remove();
+  });
+  modal.querySelector("[data-close-viewer-access]")?.focus();
+}
 async function hrScheduleLoad(options={}){
   if(!hrScheduleCanRead())return false;
   // Default calls refresh data (including after mutations). The dashboard event
@@ -65,7 +84,15 @@ async function hrScheduleLoad(options={}){
     hrScheduleRenderParticipantChoices();
     HR_SCHEDULE_STATE.lastLoadedAt=Date.now();
     return true;
-  }catch(e){hrScheduleNotify(e.message);return false;}
+  }catch(e){
+    const message=e?.message||"Jadwal gagal dimuat.";
+    hrScheduleNotify(message);
+    const list=$("scheduleList");
+    if(list)list.innerHTML=`<div class="empty-state" role="alert">${hrEscape(message)}</div>`;
+    const calendar=$("scheduleCalendarDays");
+    if(calendar)calendar.innerHTML=`<div class="empty-state" role="status">Kalender belum dapat dimuat.</div>`;
+    return false;
+  }
   finally{HR_SCHEDULE_STATE.loadPromise=null;}
   })();
   return HR_SCHEDULE_STATE.loadPromise;
@@ -99,19 +126,21 @@ function hrScheduleRender() {
   const viewerNote = $("scheduleViewerNote");
   if (viewerNote) viewerNote.hidden = canWrite;
 
-  // Kedua kartu tetap tersedia; tindakan membutuhkan jadwal terpilih.
+  // Viewer tetap dapat menekan kartu agar menerima penjelasan akses,
+  // bukan tombol yang diam atau tidak merespons.
   const manageButton = $("btnManageScheduleParticipants");
   if (manageButton) {
-    manageButton.hidden = !canWrite;
-    manageButton.style.display = canWrite ? "" : "none";
-    // Label dan deskripsi ditetapkan di HTML agar tidak berubah setelah loading.
-    manageButton.disabled = !canWrite;
+    manageButton.hidden = false;
+    manageButton.style.display = "";
+    manageButton.disabled = false;
+    manageButton.style.opacity = canWrite ? "1" : ".72";
+    manageButton.setAttribute("aria-disabled", String(!canWrite));
   }
   const tokenButton = $("btnAddScheduleParticipant");
   if (tokenButton) {
-    // Label dan deskripsi ditetapkan di HTML agar konsisten selama loading.
-    tokenButton.disabled = !canWrite;
-    tokenButton.style.opacity = canWrite ? "1" : ".55";
+    tokenButton.disabled = false;
+    tokenButton.style.opacity = canWrite ? "1" : ".72";
+    tokenButton.setAttribute("aria-disabled", String(!canWrite));
   }
 
   // Total jadwal
@@ -1033,7 +1062,7 @@ async function hrScheduleOpenAddNewParticipant(){
 }
 
 async function hrScheduleOpenStandaloneTokenFlow(){
-  if(!hrScheduleCanWrite()){hrScheduleNotify("Akun ini tidak memiliki akses menerbitkan token.");return;}
+  if(!hrScheduleCanWrite()){hrScheduleShowAccessDenied("menerbitkan token psikotes");return;}
   let modal=$("standaloneTokenModal");
   if(!modal){
     modal=document.createElement("div");modal.id="standaloneTokenModal";modal.className="schedule-token-preview";modal.hidden=true;
@@ -1201,7 +1230,7 @@ async function hrScheduleRemoveParticipant(detailId){
 
 
 function hrScheduleOpenMasterParticipantModal(){
-  if(!hrScheduleCanWrite()){hrScheduleNotify("Akses hanya tersedia untuk HR Administrator.");return;}
+  if(!hrScheduleCanWrite()){hrScheduleShowAccessDenied("menambahkan peserta ke database peserta");return;}
   let modal=$("masterParticipantModal");
   if(!modal){
     modal=document.createElement("div");
