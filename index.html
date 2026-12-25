@@ -227,7 +227,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbz9EnnxQ1XUScO1YYvTg7Lv
 const MAX_VIOLATIONS = 3;
 const $ = id => document.getElementById(id);
 let token='', session=null, answers={}, violations=0, subtestIndex=0, questionIndex=0;
-let timerInterval=null, autosaveInterval=null, autosaveDebounce=null, remainingSeconds=0, active=false, submitting=false, awayEpisode=false, pendingSave=false, violationFinalizing=false, autoSubmitted=false;
+let timerInterval=null, autosaveInterval=null, autosaveDebounce=null, remainingSeconds=0, active=false, submitting=false, awayEpisode=false, pendingSave=false, violationFinalizing=false, autoSubmitted=false, finalizedSuccessfully=false;
 const AUTOSAVE_INTERVAL_MS = 4000;
 const AUTOSAVE_DEBOUNCE_MS = 350;
 let currentState=null, subtestStartPromise=null, autosaveWorker=null, transitionPending=false;
@@ -313,7 +313,7 @@ async function startOrResume(){
   $('startBtn').disabled=false;exitFullscreen();
  }
 }
-function renderIntro(){const s=session.subtes[subtestIndex],f=INFO[s.id]||{ringkas:s.petunjuk||'',cara:'',contoh:''};$('partLabel').textContent='BAGIAN '+(subtestIndex+1)+' DARI 5';$('partName').textContent=s.nama||s.name;$('partCount').textContent=s.soal.length+' soal';$('partTime').textContent=String(s.menit).replace('.',',')+' menit';$('partInstruction').textContent=f.ringkas;$('partHow').textContent=f.cara;$('partExampleText').textContent=f.contoh;const im=$('partExampleImage');im.hidden=true;im.onload=()=>{im.hidden=false};im.onerror=()=>{im.hidden=true};if(CONTOH[s.id])im.src=CONTOH[s.id];else im.removeAttribute('src');$('beginBtn').disabled=transitionPending;$('transitionStatus').hidden=!transitionPending;$('transitionStatus').textContent=transitionPending?'Menyiapkan sesi berikutnya… panduan sudah dapat dibaca. Tombol mulai aktif setelah penyimpanan dikonfirmasi.':'';show('intro')}
+function renderIntro(){const s=session.subtes[subtestIndex],f=INFO[s.id]||{ringkas:s.petunjuk||'',cara:'',contoh:''};$('partLabel').textContent='BAGIAN '+(subtestIndex+1)+' DARI 5';$('partName').textContent=s.nama||s.name;$('partCount').textContent=s.soal.length+' soal';$('partTime').textContent=String(s.menit).replace('.',',')+' menit';$('partInstruction').textContent=f.ringkas;$('partHow').textContent=f.cara;$('partExampleText').textContent=f.contoh;const im=$('partExampleImage');im.hidden=true;im.onload=()=>{im.hidden=false};im.onerror=()=>{im.hidden=true};if(CONTOH[s.id])im.src=CONTOH[s.id];else im.removeAttribute('src');$('beginBtn').disabled=transitionPending;$('transitionStatus').hidden=true;$('transitionStatus').textContent='';show('intro')}
 function beginSubtest(){
  if(active||subtestStartPromise||transitionPending)return;
  const id=Number(session.subtes[subtestIndex].id);
@@ -415,15 +415,16 @@ async function applyAdvanceResult(result,id){
  const nextIndex=subtestById(Number(result.nextSubtestId));
  if(nextIndex<0)throw new Error('Panduan subtes berikutnya tidak ditemukan.');
  active=false;submitting=false;transitionPending=false;subtestIndex=nextIndex;
- $('beginBtn').disabled=false;$('transitionStatus').hidden=true;
+ $('beginBtn').disabled=false;$('transitionStatus').hidden=true;$('transitionStatus').textContent='';
 }
 async function retryAdvanceSubtest(payload){
+ if(finalizedSuccessfully)return;
  const last=Number(payload.subtestId)===5;
  if(last){show('done');setDoneStatus('pending');$('doneTitle').textContent='Menyelesaikan tes…';$('doneText').textContent='Mengulangi finalisasi hasil tes.';$('retryBtn').classList.add('hidden');}
- else{$('beginBtn').disabled=true;$('transitionStatus').hidden=false;$('transitionStatus').textContent='Mencoba menyelesaikan perpindahan…';}
+ else{$('beginBtn').disabled=true;$('transitionStatus').hidden=true;$('transitionStatus').textContent='';}
  try{const result=await api('advanceSubtest',payload);await applyAdvanceResult(result,Number(payload.subtestId));}
- catch(e){if(last){setDoneStatus('error');$('doneTitle').textContent='Finalisasi belum berhasil';$('doneText').textContent=(e&&e.message?e.message:'Koneksi terputus.')+' Jawaban tetap dipertahankan. Tekan Coba Lagi untuk menyelesaikan tes.';$('retryBtn').textContent='Coba Lagi';$('retryBtn').classList.remove('hidden');$('retryBtn').onclick=()=>retryAdvanceSubtest(payload);}
- else{$('transitionStatus').textContent=(e&&e.message?e.message:'Koneksi terputus.')+' Tekan tombol Coba Lagi untuk mengulangi penyimpanan.';let retry=$('retryAdvanceBtn');if(!retry){retry=document.createElement('button');retry.id='retryAdvanceBtn';retry.type='button';retry.className='btn full';retry.textContent='Coba Lagi';$('transitionStatus').after(retry);}retry.hidden=false;retry.onclick=()=>retryAdvanceSubtest(payload);}}
+ catch(e){if(finalizedSuccessfully)return;if(last){setDoneStatus('error');$('doneTitle').textContent='Finalisasi belum berhasil';$('doneText').textContent=(e&&e.message?e.message:'Koneksi terputus.')+' Jawaban tetap dipertahankan. Tekan Coba Lagi untuk menyelesaikan tes.';$('retryBtn').textContent='Coba Lagi';$('retryBtn').classList.remove('hidden');$('retryBtn').onclick=()=>retryAdvanceSubtest(payload);}
+ else{$('transitionStatus').hidden=true;$('transitionStatus').textContent='';let retry=$('retryAdvanceBtn');if(!retry){retry=document.createElement('button');retry.id='retryAdvanceBtn';retry.type='button';retry.className='btn full';retry.textContent='Coba Lagi';$('transitionStatus').after(retry);}retry.hidden=false;retry.onclick=()=>retryAdvanceSubtest(payload);}}
 }
 async function completeCurrentSubtest(expired=false){
  if(!active||submitting||transitionPending)return;
@@ -445,8 +446,8 @@ async function completeCurrentSubtest(expired=false){
   // Tampilkan panduan berikutnya pada frame yang sama; jangan menunggu API.
   renderIntro();
   $('beginBtn').disabled=true;
-  $('transitionStatus').hidden=false;
-  $('transitionStatus').textContent='Panduan subtes berikutnya sudah tampil. Menyimpan progres…';
+  $('transitionStatus').hidden=true;
+  $('transitionStatus').textContent='';
  }else{
   show('done');setDoneStatus('pending');
   $('doneTitle').textContent='Menyelesaikan tes…';
@@ -464,8 +465,8 @@ async function completeCurrentSubtest(expired=false){
  }catch(e){
   if(completedId<5){
    transitionPending=true;$('beginBtn').disabled=true;
-   $('transitionStatus').hidden=false;
-   $('transitionStatus').textContent=(e&&e.message?e.message:'Koneksi terputus.')+' Panduan tetap terbuka, tetapi subtes belum bisa dimulai sampai penyimpanan berhasil.';
+   $('transitionStatus').hidden=true;
+   $('transitionStatus').textContent='';
    let retry=$('retryAdvanceBtn');
    if(!retry){retry=document.createElement('button');retry.id='retryAdvanceBtn';retry.type='button';retry.className='btn full';retry.textContent='Coba Lagi';$('transitionStatus').after(retry);}
    retry.hidden=false;retry.onclick=()=>retryAdvanceSubtest(payload);
@@ -483,9 +484,9 @@ function setDoneStatus(status){
  icon.className=status;
  icon.setAttribute('aria-label',status==='success'?'Pengiriman berhasil':status==='error'?'Pengiriman gagal':'Pengiriman sedang diproses');
 }
-function showDoneSuccess(byViolation){setDoneStatus('success');$('doneTitle').textContent='Tes selesai';$('doneText').textContent='Jawaban berhasil dikirim dan disimpan. Terima kasih atas partisipasinya.';$('retryBtn').classList.add('hidden');exitFullscreen()}
+function showDoneSuccess(byViolation){finalizedSuccessfully=true;submitting=true;autoSubmitted=true;setDoneStatus('success');$('doneTitle').textContent='Tes selesai';$('doneText').textContent='Jawaban berhasil dikirim dan disimpan. Terima kasih atas partisipasinya.';$('retryBtn').classList.add('hidden');exitFullscreen()}
 async function submitTest(){
- if(submitting||autoSubmitted)return;
+ if(submitting||autoSubmitted||finalizedSuccessfully)return;
  active=false;clearInterval(timerInterval);clearInterval(autosaveInterval);
  clearTimeout(autosaveDebounce);
  show('done');
@@ -502,6 +503,7 @@ async function submitTest(){
   if(!r||r.ok!==true)throw new Error(r?.msg||'Finalisasi tes belum berhasil.');
   showDoneSuccess(Number(violations||0)>=MAX_VIOLATIONS||r?.terminated===true);
  }catch(e){
+  if(finalizedSuccessfully)return;
   submitting=false;
   setDoneStatus('error');
   $('doneTitle').textContent='Pengiriman belum berhasil';
