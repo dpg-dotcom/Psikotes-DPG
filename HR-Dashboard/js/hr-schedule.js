@@ -904,8 +904,13 @@ function hrScheduleEnsureManageTableStyles(){
     .schedule-token-screen-actions{display:flex;justify-content:center;gap:12px;margin:26px auto 0}
     .schedule-token-preview{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;background:rgba(2,8,19,.82);backdrop-filter:blur(6px)}
     .schedule-token-preview[hidden]{display:none!important}
-    .schedule-token-preview-dialog{width:min(620px,100%);max-height:85vh;overflow:auto;padding:24px;border:1px solid rgba(126,157,196,.3);border-radius:16px;background:#17263d;color:#edf4ff}
-    .schedule-token-preview-list{display:grid;gap:8px;margin:16px 0}
+    .schedule-token-preview-dialog{position:relative;display:flex;flex-direction:column;width:min(620px,100%);max-height:85vh;overflow-y:auto;overflow-x:hidden;padding:24px;border:1px solid rgba(126,157,196,.3);border-radius:16px;background:#17263d;color:#edf4ff;box-sizing:border-box}
+    .schedule-token-preview-list{display:grid;gap:8px;margin:16px 0;max-height:none!important;overflow:visible!important}
+    .standalone-token-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:8px}
+    .standalone-token-dialog-head h3{margin:0}
+    .standalone-token-close{flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(159,176,199,.28);border-radius:9px;background:#0f1d30;color:#edf4ff;font-size:24px;line-height:1;cursor:pointer}
+    .standalone-token-close:hover{background:#263b58;border-color:#6b8dbb}
+    .standalone-token-close:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
     .schedule-token-preview-row{display:flex;justify-content:space-between;gap:12px;padding:11px 12px;border-radius:9px;background:#0f1d30}
     .schedule-token-preview-row small{color:#9fb0c7}
 
@@ -1100,7 +1105,7 @@ async function hrScheduleOpenStandaloneTokenFlow(){
   if(!modal){
     modal=document.createElement("div");modal.id="standaloneTokenModal";modal.className="schedule-token-preview";modal.hidden=true;
     modal.innerHTML=`<section class="schedule-token-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="standaloneTokenTitle">
-      <h3 id="standaloneTokenTitle">Terbitkan Token Mandiri</h3>
+      <div class="standalone-token-dialog-head"><div><h3 id="standaloneTokenTitle">Terbitkan Token Mandiri</h3></div><button type="button" class="standalone-token-close" data-standalone-token-close aria-label="Tutup dialog" title="Tutup">×</button></div>
       <p id="standaloneTokenDescription">Pilih peserta dari database yang terlambat atau baru bergabung. Token diterbitkan tanpa mengacu pada sesi Draft maupun sesi yang sedang berjalan.</p>
       <div id="standaloneTokenPicker">
         <label class="standalone-token-search" for="standaloneTokenSearch">
@@ -1125,7 +1130,12 @@ async function hrScheduleOpenStandaloneTokenFlow(){
       </div>
     </section>`;
     document.body.appendChild(modal);
-    modal.addEventListener("click",e=>{if(e.target.closest("[data-standalone-token-close]"))modal.hidden=true;});
+    modal.addEventListener("click",e=>{
+      if(e.target===modal||e.target.closest("[data-standalone-token-close]")){
+        modal.hidden=true;
+        if(modal._standaloneEscapeHandler)document.removeEventListener("keydown",modal._standaloneEscapeHandler);
+      }
+    });
   }
   const search=$("standaloneTokenSearch"),host=$("standaloneTokenParticipants"),count=$("standaloneTokenCount"),message=$("standaloneTokenMessage");
   const picker=$("standaloneTokenPicker"),review=$("standaloneTokenReview"),selectedHost=$("standaloneTokenSelectedList");
@@ -1175,6 +1185,16 @@ async function hrScheduleOpenStandaloneTokenFlow(){
     viewBtn.disabled=selected.size===0;
   };
   search.value="";search.oninput=render;message.textContent="";showPicker();render();modal.hidden=false;
+  if(modal._standaloneEscapeHandler)document.removeEventListener("keydown",modal._standaloneEscapeHandler);
+  modal._standaloneEscapeHandler=e=>{
+    if(e.key==="Escape"&&!modal.hidden){
+      e.preventDefault();modal.hidden=true;
+      document.removeEventListener("keydown",modal._standaloneEscapeHandler);
+      modal._standaloneEscapeHandler=null;
+    }
+  };
+  document.addEventListener("keydown",modal._standaloneEscapeHandler);
+  modal.querySelector("[data-standalone-token-close]")?.focus();
   viewBtn.onclick=()=>{
     const people=getSelectedParticipants();
     if(!people.length){message.textContent="Pilih minimal satu peserta terlebih dahulu.";return;}
