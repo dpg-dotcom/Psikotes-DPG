@@ -43,11 +43,11 @@ const HR_CONFIG = Object.freeze({
   },
 
   ROLES: {
-    ADMIN: "HR_ADMIN",
-    OFFICER: "HR_OFFICER",
-    VIEWER: "HR_VIEWER",
-    PLANT_HEAD: "PLANT_HEAD"
-  },
+  ADMIN: "HR_ADMIN",
+  OFFICER: "HR_OFFICER",
+  VIEWER: "HR_VIEWER",
+  PLANT_HEAD: "PLANT_HEAD"
+},
 
   ACTIONS: {
   AUTH: "hrAuth",
@@ -211,7 +211,7 @@ function hrGetRoleLabel(role) {
 
   const labels = {
     HR_ADMIN: "HR Administrator",
-    HR_OFFICER: "HR Officer"
+    HR_OFFICER: "HR Officer",
     HR_VIEWER: "HR Viewer",
     PLANT_HEAD: "Plant Head"
   };
