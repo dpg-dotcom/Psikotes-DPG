@@ -368,7 +368,7 @@ const detailTokenButton=$("btnDetailGetTokens");
     );
 
     const exact = matches.filter(
-      x => normalize(x.nama) === query && !x.completed && !membershipForOtherSchedule(x.employeeId)
+      x => normalize(x.nama) === query && !membershipForOtherSchedule(x.employeeId)
     );
 
     // Nama lengkap yang cocok secara unik dipilih otomatis.
@@ -379,15 +379,6 @@ const detailTokenButton=$("btnDetailGetTokens");
 
     results.innerHTML = matches.length
       ? matches.map(person => {
-          if (person.completed) {
-            return `
-              <div class="schedule-search-option is-completed">
-                <span class="schedule-search-name">
-                  ${hrEscape(person.nama)}
-                </span>
-                <small>Sudah tes · Terkunci</small>
-              </div>`;
-          }
           const otherMembership = membershipForOtherSchedule(person.employeeId);
           if (otherMembership) {
             return `
@@ -399,12 +390,12 @@ const detailTokenButton=$("btnDetailGetTokens");
 
           return `
             <button type="button"
-              class="schedule-search-option"
+              class="schedule-search-option ${person.completed ? 'is-completed-eligible' : ''}"
               data-inline-employee="${hrEscape(person.employeeId)}">
               <span class="schedule-search-name">
                 ${hrEscape(person.nama)}
               </span>
-              <small>${hrEscape(person.employeeId)}</small>
+              <small>${person.completed ? 'Sudah tes · belum terdaftar di sesi' : hrEscape(person.employeeId)}</small>
             </button>`;
         }).join("")
       : '<div class="schedule-search-empty">Nama peserta tidak ditemukan di master karyawan.</div>';
@@ -439,7 +430,7 @@ const detailTokenButton=$("btnDetailGetTokens");
         const query = normalize(input.value);
 
         const exact = available.filter(
-          x => normalize(x.nama) === query && !x.completed
+          x => normalize(x.nama) === query && !membershipForOtherSchedule(x.employeeId)
         );
 
         if (exact.length === 1) {
@@ -481,10 +472,11 @@ const detailTokenButton=$("btnDetailGetTokens");
       }
 
       // Update membership lokal agar peserta langsung terkunci dari Draft lain.
+      const selectedPerson = availableById.get(String(employeeId));
       HR_SCHEDULE_STATE.membershipByEmployeeId[String(employeeId)] = {
         scheduleId: id,
         sessionName: hrScheduleSessionName(HR_SCHEDULE_STATE.items.find(x => String(x.scheduleId) === String(id)) || {}),
-        completed: false
+        completed: Boolean(selectedPerson?.completed)
       };
       // Ambil ulang hanya detail Draft aktif; jangan muat ulang seluruh
       // daftar jadwal, master peserta, dan membership untuk satu perubahan.
@@ -724,14 +716,10 @@ function hrScheduleRenderParticipantChoices(){
     const employeeId=String(p.employeeId||"").trim();
     const membership=HR_SCHEDULE_STATE.membershipByEmployeeId[employeeId];
     const identityLabel=employeeId.startsWith("PST-")?"ID Peserta":"Employee ID";
-    if(p.completed){
-      const sessionText=membership?.sessionName?` · ${membership.sessionName}`:"";
-      return `<div class="schedule-participant-option is-completed"><span>${hrEscape(p.nama)}<small>${identityLabel}: ${hrEscape(employeeId)} · Sudah tes${hrEscape(sessionText)}</small></span><span class="schedule-participant-completed-badge">TERKUNCI</span></div>`;
-    }
     if(membership){
       return `<div class="schedule-participant-option is-registered"><span>${hrEscape(p.nama)}<small>${identityLabel}: ${hrEscape(employeeId)} · Sudah terdaftar pada ${hrEscape(membership.sessionName)}</small></span><span class="schedule-participant-registered-badge">TERDAFTAR</span></div>`;
     }
-    return `<label class="schedule-participant-option"><input type="checkbox" value="${hrEscape(employeeId)}" ${HR_SCHEDULE_STATE.selectedIds.has(employeeId)?"checked":""}><span>${hrEscape(p.nama)}<small>${identityLabel}: ${hrEscape(employeeId)}</small></span></label>`;
+    return `<label class="schedule-participant-option ${p.completed?'is-completed-eligible':''}"><input type="checkbox" value="${hrEscape(employeeId)}" ${HR_SCHEDULE_STATE.selectedIds.has(employeeId)?"checked":""}><span>${hrEscape(p.nama)}<small>${identityLabel}: ${hrEscape(employeeId)}${p.completed?' · Sudah tes · belum terdaftar di sesi':''}</small></span>${p.completed?'<span class="schedule-participant-completed-badge">SUDAH TES</span>':''}</label>`;
   }).join(""):'<div class="empty-state">Peserta tidak ditemukan.</div>';
 }
 function hrScheduleUpdateSelectedCount(){const el=$("scheduleSelectedCount");if(el)el.textContent=`${HR_SCHEDULE_STATE.selectedIds.size} peserta dipilih`;}
@@ -889,6 +877,10 @@ function hrScheduleEnsureManageTableStyles(){
     .schedule-search-option.is-completed small{color:#86efac}
     .schedule-participant-option.is-completed{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid rgba(74,222,128,.25);border-radius:9px;background:rgba(22,163,74,.14);color:#dcfce7}
     .schedule-participant-option.is-completed small{display:block;color:#86efac;font-size:11px}
+    .schedule-participant-option.is-completed-eligible{border-color:rgba(212,175,55,.35);background:rgba(212,175,55,.10);color:#fef3c7}
+    .schedule-participant-option.is-completed-eligible small{display:block;color:#fcd34d;font-size:11px}
+    .schedule-search-option.is-completed-eligible{border-color:rgba(212,175,55,.35);background:rgba(212,175,55,.10);color:#fef3c7}
+    .schedule-search-option.is-completed-eligible small{color:#fcd34d}
     .schedule-participant-completed-badge{white-space:nowrap;color:#86efac;font-size:11px;font-weight:700}
     .schedule-participant-completed td{border-color:rgba(74,222,128,.2)!important}
     .schedule-completed-label{display:block;margin-top:4px;color:#86efac;font-size:11px}
