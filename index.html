@@ -402,42 +402,61 @@ async function flushPendingAnswers(){
 }
 function startTimer(){clearInterval(timerInterval);updateTimer();timerInterval=setInterval(()=>{remainingSeconds=Math.max(0,remainingSeconds-1);updateTimer();if(remainingSeconds<=0)completeCurrentSubtest(true)},1000)}
 function updateTimer(){const sub=session.subtes[subtestIndex],total=Math.round(Number(sub.menit)*60);$('timer').textContent=formatTime(remainingSeconds);$('timer').classList.toggle('low',remainingSeconds<=30);$('timeBar').style.width=(100*remainingSeconds/total)+'%'}
+async function applyAdvanceResult(result,id){
+ if(!result)throw new Error('Server tidak mengirim respons perpindahan subtes.');
+ if(result.terminated||result.autoSubmitted){
+  autoSubmitted=true;submitting=true;active=false;
+  clearInterval(timerInterval);clearInterval(autosaveInterval);clearTimeout(autosaveDebounce);
+  show('done');showDoneSuccess(true);return;
+ }
+ if(!result.completion||!result.nextSubtestId)throw new Error('Server belum mengonfirmasi panduan subtes berikutnya.');
+ currentState=result;
+ const nextIndex=subtestById(Number(result.nextSubtestId));
+ if(nextIndex<0)throw new Error('Panduan subtes berikutnya tidak ditemukan.');
+ active=false;submitting=false;subtestIndex=nextIndex;
+ renderIntro();
+}
+async function retryAdvanceSubtest(payload){
+ $('retryBtn').disabled=true;
+ $('retryBtn').textContent='Mencoba kembali...';
+ try{
+  const result=await api('advanceSubtest',payload);
+  $('retryBtn').disabled=false;
+  await applyAdvanceResult(result,Number(payload.subtestId));
+ }catch(e){
+  $('retryBtn').disabled=false;
+  $('retryBtn').textContent='Coba Lagi';
+  $('doneTitle').textContent='Perpindahan belum berhasil';
+  $('doneText').textContent=(e&&e.message?e.message:'Koneksi terputus.')+' Jawaban yang sudah tersimpan tidak perlu diisi ulang. Tekan Coba Lagi untuk mengulangi proses perpindahan.';
+ }
+}
 async function completeCurrentSubtest(expired=false){
  if(!active||submitting)return;
  active=false;
  clearInterval(timerInterval);
  $('subtest-confirm').hidden=true;
+ let payload=null;
  try{
-  // Tunggu pencatatan awal timer, tetapi jangan membuat request completeSubtest
-  // kedua. Snapshot jawaban + penutupan subtes dikirim dalam SATU autosave.
+  // Tunggu pencatatan awal timer dan seluruh autosave yang sedang berjalan.
   if(subtestStartPromise)await subtestStartPromise;
-  clearTimeout(autosaveDebounce);autosaveDebounce=null;
-  if(autosaveWorker)await autosaveWorker;
+  await flushPendingAnswers();
   if(autoSubmitted)return;
 
   const id=Number(session.subtes[subtestIndex].id);
-  const snapshot=JSON.parse(JSON.stringify(answers));
-  pendingSave=false;
-  const result=await api('autosave',{
-   token,answers:snapshot,violations:Number(violations||0),
-   completeSubtestId:id
-  });
-  if(result.autoSubmitted){
-   autoSubmitted=true;submitting=true;showDoneSuccess(true);return;
-  }
-  if(!result.completion)throw new Error('Server belum mengonfirmasi penyelesaian subtes.');
-  currentState=result;
-  if(id===5){await submitTest();return;}
-  // Saat waktu habis, langsung mulai subtes berikutnya tanpa layar pengantar.
-  subtestIndex=id;
-  if(expired){ beginSubtest(); }
-  else { renderIntro(); }
+  payload={token,subtestId:id,answers:JSON.parse(JSON.stringify(answers)),violations:Number(violations||0)};
+  // Satu endpoint menyimpan snapshot sekaligus menutup subtes.
+  // Berlaku sama untuk konfirmasi lebih awal maupun waktu habis.
+  const result=await api('advanceSubtest',payload);
+  await applyAdvanceResult(result,id);
  }catch(e){
-  pendingSave=true;
-  active=true;startTimer();
-  $('notice').textContent=e.message;
-  $('notice').classList.remove('hidden');
-  queueAutosave();
+  // Jangan membuka kembali soal/timer yang mungkin sudah ditutup di server.
+  // Retry mengirim payload yang sama; backend menangani request duplikat secara idempoten.
+  show('done');setDoneStatus('error');
+  $('doneTitle').textContent='Perpindahan belum berhasil';
+  $('doneText').textContent=(e&&e.message?e.message:'Terjadi kesalahan koneksi.')+' Jawaban yang sudah tersimpan tetap dipertahankan. Tekan Coba Lagi untuk melanjutkan proses dengan aman.';
+  $('retryBtn').textContent='Coba Lagi';$('retryBtn').classList.remove('hidden');
+  $('retryBtn').disabled=false;
+  if(payload)$('retryBtn').onclick=()=>retryAdvanceSubtest(payload);
  }
 }
 function setDoneStatus(status){
