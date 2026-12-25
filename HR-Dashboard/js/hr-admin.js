@@ -489,7 +489,30 @@ function hrAdminEnsureRetakeDialog(){
   modal=document.createElement("div");modal.id="hrRetakeModal";modal.hidden=true;
   modal.innerHTML=`<div class="schedule-modal-container" role="dialog" aria-modal="true" aria-labelledby="hrRetakeTitle"><div class="schedule-modal-header"><div><h3 id="hrRetakeTitle">Pengulangan Tes Peserta</h3><p>Masukkan token peserta yang akan mengulang tes.</p></div><button type="button" class="btn btn-close" data-retake-close aria-label="Tutup">×</button></div><form class="schedule-modal-body" id="hrRetakeForm"><label for="hrRetakeToken">Token Peserta *</label><input id="hrRetakeToken" name="token" type="text" required autocomplete="off" placeholder="Masukkan token peserta"><label for="hrRetakeReason">Alasan Pengulangan (Opsional)</label><textarea id="hrRetakeReason" name="reason" placeholder="Tuliskan alasan jika diperlukan..."></textarea><div id="hrRetakeFeedback" role="status"></div><div class="schedule-modal-actions"><button type="button" class="btn btn-secondary" data-retake-close>Batal</button><button type="submit" class="btn btn-primary" id="btnSubmitRetake">Proses Pengulangan</button></div></form></div>`;
   document.body.appendChild(modal);
-  modal.addEventListener("click",e=>{if(e.target===modal||e.target.closest("[data-retake-close]"))modal.hidden=true;});
+  const closeRetakeDialog = () => {
+    if (modal.hidden) return;
+    modal.hidden = true;
+    const opener = $("btnRetake");
+    if (opener && typeof opener.focus === "function") opener.focus();
+  };
+
+  // Tutup melalui klik backdrop atau tombol tutup/batal.
+  modal.addEventListener("click", e => {
+    if (e.target === modal || e.target.closest("[data-retake-close]")) {
+      closeRetakeDialog();
+    }
+  });
+
+  // Listener dipasang sekali bersama pembuatan modal. Capture=true memastikan
+  // tombol Escape tetap tertangkap meskipun fokus berada di input/form.
+  modal._retakeEscapeHandler = e => {
+    if (e.key !== "Escape" || modal.hidden) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeRetakeDialog();
+  };
+  document.addEventListener("keydown", modal._retakeEscapeHandler, true);
+
   modal.querySelector("#hrRetakeForm").addEventListener("submit",async e=>{
     e.preventDefault();const token=modal.querySelector("#hrRetakeToken").value;const reason=modal.querySelector("#hrRetakeReason").value;const btn=modal.querySelector("#btnSubmitRetake");const feedback=modal.querySelector("#hrRetakeFeedback");
     btn.disabled=true;feedback.textContent="";
