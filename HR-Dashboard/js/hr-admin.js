@@ -283,7 +283,9 @@ async function hrAdminSubmitCorrection(data) {
      * Refresh dashboard after successful correction.
      */
 
-    await hrLoadDashboardData();
+    // Refresh dashboard di latar belakang agar hasil retake langsung dikonfirmasi
+    // tanpa menahan UI pada spinner tambahan setelah transaksi server sukses.
+    Promise.resolve().then(()=>hrLoadDashboardData()).catch(error=>console.warn("Refresh dashboard setelah retake gagal:",error));
 
     return result;
 
@@ -374,7 +376,9 @@ async function hrAdminSubmitRetake(data) {
      * Participant should no longer appear in completed results.
      */
 
-    await hrLoadDashboardData();
+    // Refresh dashboard di latar belakang agar hasil retake langsung dikonfirmasi
+    // tanpa menahan UI pada spinner tambahan setelah transaksi server sukses.
+    Promise.resolve().then(()=>hrLoadDashboardData()).catch(error=>console.warn("Refresh dashboard setelah retake gagal:",error));
 
     return result;
 
