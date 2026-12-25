@@ -4,7 +4,7 @@ const HR_SCHEDULE_STATE={items:[],participants:[],membershipByEmployeeId:{},sele
 const HR_SCHEDULE_CACHE_TTL_MS=30000;
 
 function hrScheduleCanRead(){return HR_STATE.isAuthenticated&&hrHasPermission("schedule.read")&&HR_STATE.idToken;}
-function hrScheduleCanWrite(){return Boolean(HR_STATE.isAuthenticated && HR_STATE.idToken && hrIsAdmin() && hrHasPermission("schedule.write"));}
+function hrScheduleCanWrite(){return Boolean(HR_STATE.isAuthenticated && HR_STATE.idToken && hrHasPermission("schedule.write"));}
 function hrScheduleDateKey(v){if(v instanceof Date){if(Number.isNaN(v.getTime()))return "";return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,"0")}-${String(v.getDate()).padStart(2,"0")}`;}const s=String(v||"").trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const d=new Date(s);return Number.isNaN(d.getTime())?"":`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function hrScheduleSessionName(item){
   const official=Number(item?.nomorSesi);
@@ -49,7 +49,7 @@ function hrScheduleShowAccessDenied(action){
   modal.innerHTML=`<section role="dialog" aria-modal="true" aria-labelledby="hrViewerAccessTitle" style="width:min(430px,100%);padding:26px;border:1px solid rgba(126,157,196,.28);border-radius:18px;background:#17263d;color:#edf4ff;box-shadow:0 24px 70px rgba(0,0,0,.5);text-align:center">
     <div aria-hidden="true" style="width:54px;height:54px;margin:0 auto 14px;border-radius:16px;display:grid;place-items:center;background:rgba(212,175,55,.13);color:#d4af37;font-size:26px">ⓘ</div>
     <h3 id="hrViewerAccessTitle" style="margin:0 0 9px;font-size:19px">Akses Tidak Diizinkan</h3>
-    <p style="margin:0;color:#b8c7d9;line-height:1.65;font-size:14px">Akun HR Viewer tidak memiliki izin untuk <strong style="color:#fff">${hrEscape(action)}</strong>. Fitur ini hanya dapat digunakan oleh HR Administrator.</p>
+    <p style="margin:0;color:#b8c7d9;line-height:1.65;font-size:14px">Akun Anda tidak memiliki izin untuk <strong style="color:#fff">${hrEscape(action)}</strong>. Silakan hubungi HR Administrator jika akses ini diperlukan.</p>
     <button type="button" class="btn btn-primary" data-close-viewer-access style="margin-top:20px;min-width:110px">Mengerti</button>
   </section>`;
   document.body.appendChild(modal);
@@ -595,7 +595,7 @@ function hrScheduleShowIncompleteTestModal(participants){
 }
 
 async function hrScheduleFinalize(scheduleId){
-  if(!hrScheduleCanWrite())throw new Error("Hanya HR Administrator yang dapat menyelesaikan sesi.");
+  if(!hrScheduleCanWrite())throw new Error("Akun Anda tidak memiliki izin untuk menyelesaikan sesi.");
   const item=HR_SCHEDULE_STATE.items.find(x=>String(x.scheduleId)===String(scheduleId));
   if(!item)throw new Error("Sesi tidak ditemukan.");
   if(hrScheduleIsCompleted(item))return;
@@ -623,7 +623,7 @@ async function hrScheduleFinalize(scheduleId){
 }
 async function hrScheduleDeleteDraft(scheduleId) {
   if (!hrScheduleCanWrite()) {
-    throw new Error("Hanya HR Administrator yang dapat menghapus Draft.");
+    throw new Error("Akun Anda tidak memiliki izin untuk menghapus Draft.");
   }
 
   const item = HR_SCHEDULE_STATE.items.find(
@@ -812,7 +812,7 @@ function hrScheduleEnsureActionModal(){
 }
 
 function hrScheduleRequireSelectedDraft(){
-  if(!hrScheduleCanWrite())throw new Error("Fitur ini hanya tersedia untuk HR Administrator.");
+  if(!hrScheduleCanWrite())throw new Error("Akun Anda tidak memiliki izin untuk mengelola peserta pada jadwal.");
   if(!HR_SCHEDULE_STATE.selectedScheduleId)throw new Error("Pilih salah satu jadwal terlebih dahulu dari daftar jadwal.");
   if(String(HR_SCHEDULE_STATE.currentSchedule?.schedule?.status||"")!=="Draft")throw new Error("Peserta hanya dapat dikelola pada jadwal berstatus Draft.");
 }
@@ -1398,4 +1398,3 @@ document.addEventListener("DOMContentLoaded",()=>{
     if (!HR_SCHEDULE_STATE.lastLoadedAt) hrScheduleLoad({force:false});
   });
 });
-
