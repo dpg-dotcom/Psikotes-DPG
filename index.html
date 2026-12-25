@@ -264,6 +264,20 @@ async function api(action, data={}){
  if(!result || result.ok===false) throw new Error(result?.msg||'Permintaan gagal diproses server.');
  return result;
 }
+// Ulangi otomatis pada kegagalan jaringan/response ambigu. Action advance dan
+// submit dibuat idempoten di backend sehingga retry dengan payload sama aman.
+const waitMs = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function apiWithRetry(action, payload, attempts=3){
+ let lastError;
+ for(let attempt=0;attempt<attempts;attempt++){
+  try{return await api(action,payload)}
+  catch(err){
+   lastError=err;
+   if(attempt<attempts-1) await waitMs(450*(attempt+1));
+  }
+ }
+ throw lastError||new Error('Koneksi belum dapat dikonfirmasi.');
+}
 function formatTime(sec){sec=Math.max(0,Math.floor(sec));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
 function subtestById(id){return session.subtes.findIndex(s=>Number(s.id)===Number(id))}
 function firstPendingSubtest(state){for(let id=1;id<=5;id++){const s=state.subtests[String(id)];if(!s||s.status==='NOT_STARTED')return id-1;}return 4}
@@ -323,7 +337,8 @@ function beginSubtest(){
  renderQuestion();show('quiz');startTimer();
 
  // Alur setara V1: layar dan timer langsung berjalan; pencatatan timer server paralel untuk recovery.
- subtestStartPromise=api('startSubtest',{token,subtestId:id})
+ $('beginBtn').disabled=true;
+ subtestStartPromise=apiWithRetry('startSubtest',{token,subtestId:id},3)
   .then(state=>{
    currentState=state;
    const serverRemaining=Number(state.subtests?.[String(id)]?.remainingSeconds);
@@ -332,9 +347,9 @@ function beginSubtest(){
    return state;
   })
   .catch(e=>{
-   active=false;clearInterval(timerInterval);
-   show('intro');
-   $('partHow').textContent='Koneksi belum berhasil memulai bagian ini. Silakan tekan Mulai Subtes kembali. ('+e.message+')';
+   active=false;transitionPending=false;clearInterval(timerInterval);
+   $('beginBtn').disabled=false;show('intro');
+   $('transitionStatus').hidden=false;$('transitionStatus').textContent='Sambungan belum terkonfirmasi. Silakan tekan Mulai Subtes kembali.';
    return null;
   })
   .finally(()=>{subtestStartPromise=null});
@@ -422,8 +437,8 @@ async function retryAdvanceSubtest(payload){
  const last=Number(payload.subtestId)===5;
  if(last){show('done');setDoneStatus('pending');$('doneTitle').textContent='Menyelesaikan tes…';$('doneText').textContent='Mengulangi finalisasi hasil tes.';$('retryBtn').classList.add('hidden');}
  else{$('beginBtn').disabled=true;$('transitionStatus').hidden=true;$('transitionStatus').textContent='';}
- try{const result=await api('advanceSubtest',payload);await applyAdvanceResult(result,Number(payload.subtestId));}
- catch(e){if(finalizedSuccessfully)return;if(last){setDoneStatus('error');$('doneTitle').textContent='Finalisasi belum berhasil';$('doneText').textContent=(e&&e.message?e.message:'Koneksi terputus.')+' Jawaban tetap dipertahankan. Tekan Coba Lagi untuk menyelesaikan tes.';$('retryBtn').textContent='Coba Lagi';$('retryBtn').classList.remove('hidden');$('retryBtn').onclick=()=>retryAdvanceSubtest(payload);}
+ try{const result=await apiWithRetry('advanceSubtest',payload,3);await applyAdvanceResult(result,Number(payload.subtestId));}
+ catch(e){if(finalizedSuccessfully)return;if(last){setDoneStatus('pending');$('doneTitle').textContent='Memeriksa penyimpanan hasil';$('doneText').textContent='Belum ada konfirmasi akhir dari server. Jawaban yang sudah tersimpan tetap dipertahankan. Tekan Periksa Status untuk melanjutkan verifikasi.';$('retryBtn').textContent='Periksa Status';$('retryBtn').classList.remove('hidden');$('retryBtn').onclick=()=>retryAdvanceSubtest(payload);}
  else{$('transitionStatus').hidden=true;$('transitionStatus').textContent='';let retry=$('retryAdvanceBtn');if(!retry){retry=document.createElement('button');retry.id='retryAdvanceBtn';retry.type='button';retry.className='btn full';retry.textContent='Coba Lagi';$('transitionStatus').after(retry);}retry.hidden=false;retry.onclick=()=>retryAdvanceSubtest(payload);}}
 }
 async function completeCurrentSubtest(expired=false){
@@ -455,11 +470,11 @@ async function completeCurrentSubtest(expired=false){
   $('retryBtn').classList.add('hidden');
  }
  try{
-  if(subtestStartPromise)await subtestStartPromise;
+  if(subtestStartPromise){const startedState=await subtestStartPromise;if(!startedState)throw new Error('Pencatatan awal subtes belum berhasil.');}
   // Autosave snapshot dari endpoint ini sudah lengkap; hanya tunggu request
   // autosave yang benar-benar sedang berjalan, bukan debounce berikutnya.
   if(autosaveWorker)await autosaveWorker;
-  const result=await api('advanceSubtest',payload);
+  const result=await apiWithRetry('advanceSubtest',payload,3);
   await applyAdvanceResult(result,completedId);
   const retry=$('retryAdvanceBtn');if(retry)retry.hidden=true;
  }catch(e){
@@ -471,10 +486,10 @@ async function completeCurrentSubtest(expired=false){
    if(!retry){retry=document.createElement('button');retry.id='retryAdvanceBtn';retry.type='button';retry.className='btn full';retry.textContent='Coba Lagi';$('transitionStatus').after(retry);}
    retry.hidden=false;retry.onclick=()=>retryAdvanceSubtest(payload);
   }else{
-   submitting=false;setDoneStatus('error');
-   $('doneTitle').textContent='Finalisasi belum berhasil';
-   $('doneText').textContent=(e&&e.message?e.message:'Koneksi terputus.')+' Jawaban tetap dipertahankan. Tekan Coba Lagi untuk menyelesaikan tes.';
-   $('retryBtn').textContent='Coba Lagi';$('retryBtn').classList.remove('hidden');$('retryBtn').disabled=false;
+   submitting=false;setDoneStatus('pending');
+   $('doneTitle').textContent='Memeriksa penyimpanan hasil';
+   $('doneText').textContent='Belum ada konfirmasi akhir dari server. Jawaban yang sudah tersimpan tetap dipertahankan. Tekan Periksa Status untuk melanjutkan verifikasi.';
+   $('retryBtn').textContent='Periksa Status';$('retryBtn').classList.remove('hidden');$('retryBtn').disabled=false;
    $('retryBtn').onclick=()=>retryAdvanceSubtest(payload);
   }
  }
@@ -499,7 +514,7 @@ async function submitTest(){
   // Pastikan snapshot jawaban terakhir tersimpan sebelum proses finalisasi.
   await flushPendingAnswers();
   if(autoSubmitted)return;
-  const r=await api('submit',{token,answers:{},violations:Number(violations||0),forcedByViolation:Number(violations||0)>=MAX_VIOLATIONS});
+  const r=await apiWithRetry('submit',{token,answers:{},violations:Number(violations||0),forcedByViolation:Number(violations||0)>=MAX_VIOLATIONS},3);
   if(!r||r.ok!==true)throw new Error(r?.msg||'Finalisasi tes belum berhasil.');
   showDoneSuccess(Number(violations||0)>=MAX_VIOLATIONS||r?.terminated===true);
  }catch(e){
